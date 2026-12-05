@@ -47,7 +47,7 @@ const uint8_t N_CANALES = 3;                 // 1 canal por serie
 const uint8_t PINES[N_CANALES] = {1, 2, 4};  // salidas a los optos
 const uint8_t PIN_LED_PLACA = 48;            // LED RGB integrado
 
-const uint32_t PWM_FREQ_HZ = 1000;
+const uint32_t PWM_FREQ_HZ = 2400;  // múltiplo exacto de 120 Hz: sin batido con la red
 const uint8_t  PWM_BITS    = 12;             // 0..4095
 const float    BRILLO_MAX  = 0.60f;          // tope de brillo
 
