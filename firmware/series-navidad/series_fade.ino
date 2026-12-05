@@ -93,7 +93,15 @@ void apagarTodo() {
 
 // ---------- Auto-actualización desde ocre.mx ----------
 
+void revisarActualizacionSinVigilante();
+
 void revisarActualizacion() {
+  disableLoopWDT();   // la consulta y la descarga pueden tardar más que el vigilante
+  revisarActualizacionSinVigilante();
+  enableLoopWDT();
+}
+
+void revisarActualizacionSinVigilante() {
   NetworkClientSecure cliente;
   cliente.useBuiltinCACertBundle();  // valida el certificado de ocre.mx
 
@@ -202,6 +210,7 @@ void setup() {
   Serial.printf("Series navidad v%d: fade irregular en %d canales\n", FW_VERSION, N_CANALES);
 
   iniciarWifi();
+  enableLoopWDT();  // si el programa se traba más de unos segundos, la placa se reinicia sola
 }
 
 void loop() {
