@@ -1,16 +1,24 @@
 /*
-  Series navideñas - fade irregular, 3 canales (uno por serie)
-  -------------------------------------------------------------
+  Series navideñas - biblioteca de efectos, 3 canales (uno por serie)
+  -------------------------------------------------------------------
   Placa: ESP32-S3 Super Mini · Core Arduino-ESP32 3.x / 4.x
 
-  - Cada canal sube y baja sin parar; la duración de cada tramo sale de una
-    TABLA FIJA de tiempos irregulares (2 a 5 s). Brillo máximo limitado.
-  - El LED RGB de la placa (GPIO 48) imita al canal 1.
-  - Wi-Fi (secrets.h) + OTA local.
-  - AUTO-ACTUALIZACIÓN: revisa ocre.mx al arrancar y cada hora. Si la versión
-    publicada es mayor que FW_VERSION, descarga el firmware nuevo y reinicia.
-    Para publicar una versión: subir FW_VERSION, compilar y publicar el .bin
-    y version.txt en ocre.mx/firmware/series-navidad/.
+  Efectos (todos salen de tablas fijas, sin cálculos pesados):
+    0 Respiración  cada serie sube y baja por su cuenta
+    1 Ola          una onda recorre serie 1 -> 2 -> 3
+    2 Vela         titileo suave alrededor de un brillo medio
+    3 Destellos    tenues y de vez en cuando una destella y se apaga despacio
+    4 Latido       doble pulso y pausa, con las series ligeramente desfasadas
+    5 Fijo         brillo estable
+  "Irregular" usa la tabla de tiempos desordenados; si está apagado, el ritmo es parejo.
+
+  - Brillo: curva con umbral (nunca baja a cero en un desvanecido) y gamma.
+  - Control remoto: panel en apps.ocre.mx/series-navidad/ con "espera abierta":
+    la placa deja una consulta abierta y el servidor contesta al instante cuando
+    cambia algo. Corre en una tarea aparte para no interrumpir los efectos.
+  - Órdenes del panel: reiniciar y buscar actualización.
+  - AUTO-ACTUALIZACIÓN desde ocre.mx al arrancar y cada hora; mientras descarga,
+    las series parpadean 0.5 s / 0.5 s.
 */
 
 #include <Arduino.h>
@@ -23,10 +31,8 @@
 #include <WebServer.h>
 
 // Credenciales Wi-Fi: NUNCA van en el firmware publicado.
-// - Compilación de aprovisionamiento (por USB, con secrets.h): las guarda en la
-//   memoria interna (NVS) de la placa.
-// - Compilación pública (-DPUBLICO, la que se sube a ocre.mx): no las contiene
-//   y las lee de la NVS.
+// - Compilación de aprovisionamiento (por USB, con secrets.h): las guarda en la NVS.
+// - Compilación pública (-DPUBLICO, la que se sube a ocre.mx): las lee de la NVS.
 #ifndef PUBLICO
 #include "secrets.h"
 #endif
@@ -35,83 +41,130 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 4
+#define FW_VER 11
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
 const uint32_t REVISAR_CADA_MS = 60UL * 60UL * 1000UL;  // cada hora
 const uint32_t PRIMERA_REVISION_MS = 20000;              // 20 s tras conectar
 
-// ---------- Control remoto (panel en apps.ocre.mx/series-navidad/) ----------
-// La placa consulta la configuración cada CONSULTA_CADA_MS en una tarea aparte
-// (núcleo 0) para que la conexión HTTPS nunca interrumpa el desvanecido.
-const char*    URL_REMOTO       = "https://apps.ocre.mx/series-navidad/api/dispositivo.php";
-const uint32_t CONSULTA_CADA_MS = 5000;
+// ---------- Control remoto ----------
 
-// ---------- Configuración ----------
+const char* URL_REMOTO = "https://apps.ocre.mx/series-navidad/api/dispositivo.php";
 
-const uint8_t N_CANALES = 3;                 // 1 canal por serie
-const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (canal 1, 2, 3)
-const uint8_t PIN_LED_PLACA = 48;            // LED RGB integrado
+// ---------- Configuración de hardware ----------
 
-const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido); pulsos largos encienden mejor en niveles bajos
-const uint8_t  PWM_BITS    = 12;             // 0..4095
+const uint8_t N_CANALES = 3;
+const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (serie 1, 2, 3)
+const uint8_t PIN_LED_PLACA = 48;             // LED RGB integrado
 
-// Ajustes de brillo (se guardan en la NVS y se cambian en vivo desde http://<ip>/ajustar)
-float brilloMin   = 0.02f;  // piso: umbral donde la serie apenas enciende (evita el "apagón de golpe")
-float brilloMax   = 0.60f;  // tope de brillo
-float gammaCurva  = 2.4f;   // curva perceptual
-
-// Modo de prueba: mantiene un ciclo de trabajo fijo para calibrar el piso
-volatile float    fijoDuty  = -1.0f;   // <0 = desactivado
-volatile uint32_t fijoHasta = 0;
-volatile bool     fijoRemoto = false;  // la prueba la pidió el panel
-
-// Ajustes que también llegan del panel remoto
-volatile bool     encendido = true;
-volatile uint8_t  mascara   = 0b111;   // bit i = canal i habilitado
-volatile uint16_t durMin    = 2000;    // ms
-volatile uint16_t durMax    = 5000;    // ms
-volatile int32_t  revRemota = 0;       // revisión de configuración aplicada
-volatile bool     pausarRemoto = false; // durante la auto-actualización
+const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido)
+const uint8_t  PWM_BITS    = 12;    // 0..4095
+const uint32_t DUTY_MAX    = (1UL << PWM_BITS) - 1;
+const bool     INVERTIR    = false; // opto encendido = serie encendida
 
 const uint8_t COLOR_R = 255, COLOR_G = 140, COLOR_B = 45;  // blanco cálido
 const float   BRILLO_LED_PLACA = 0.25f;
 
-// Duraciones en ms, "desordenadas" entre 2 y 5 s; se recorren en orden.
+// ---------- Ajustes (NVS + panel remoto) ----------
+
+enum { EF_RESPIRA, EF_OLA, EF_VELA, EF_DESTELLOS, EF_LATIDO, EF_FIJO, N_EFECTOS };
+
+float brilloMin  = 0.02f;  // umbral: brillo mínimo de los desvanecidos
+float brilloMax  = 0.60f;  // brillo máximo
+float gammaCurva = 2.4f;   // curva perceptual
+
+volatile uint8_t  efecto    = EF_RESPIRA;
+volatile bool     irregular = true;
+volatile uint16_t periodo   = 3500;   // ms de cada subida o bajada
+volatile bool     encendido = true;
+volatile uint8_t  mascara   = 0b111;  // bit i = serie i habilitada
+volatile int32_t  revRemota = 0;      // revisión de configuración aplicada
+volatile bool     pausarRemoto = false;
+volatile int32_t  ordenHecha   = 0;      // última orden del panel ya ejecutada
+volatile bool     pedirRevision = false; // orden "buscar actualización"
+volatile bool     pedirReinicio = false; // orden "reiniciar"
+
+// Prueba de brillo fijo (calibración)
+volatile float    fijoDuty   = -1.0f;  // <0 = desactivada
+volatile uint32_t fijoHasta  = 0;
+volatile bool     fijoRemoto = false;
+
+// Estado de cada serie dentro del efecto (declarado antes de cualquier función
+// para que el IDE de Arduino genere bien los prototipos).
+struct Canal {
+  uint32_t inicioMs;    // inicio del tramo actual
+  uint16_t duracionMs;  // duración del tramo actual
+  uint8_t  indice;      // posición en la tabla de tiempos
+  uint8_t  estado;      // respiración: 1 sube / 0 baja; destellos: 0 espera, 1 sube, 2 baja
+  float    desde, hacia;
+};
+
+// ---------- Tablas ----------
+
+// Tiempos desordenados (2 a 5 s, promedio 3.5 s); se escalan con la velocidad.
 const uint16_t TIEMPOS[] = {
   3200, 2100, 4700, 2600, 3900, 5000, 2300, 4100,
   2900, 4500, 2000, 3600, 4900, 2500, 3400, 4300
 };
 const uint8_t N_TIEMPOS = sizeof(TIEMPOS) / sizeof(TIEMPOS[0]);
 
-const bool INVERTIR = false;  // opto encendido = serie encendida
-
-// ---------- Estado ----------
-
-struct Canal {
-  uint32_t inicioMs;
-  uint16_t duracionMs;
-  uint8_t  indice;
-  bool     subiendo;
+// Onda suave (coseno elevado) 0..255, 64 pasos.
+const uint8_t SENO[64] = {
+  0, 1, 2, 5, 10, 15, 21, 29, 37, 47, 57, 67, 79, 90, 103, 115,
+  127, 140, 152, 165, 176, 188, 198, 208, 218, 226, 234, 240, 245, 250, 253, 254,
+  255, 254, 253, 250, 245, 240, 234, 226, 218, 208, 198, 188, 176, 165, 152, 140,
+  128, 115, 103, 90, 79, 67, 57, 47, 37, 29, 21, 15, 10, 5, 2, 1
 };
 
-Canal canales[N_CANALES];
-const uint32_t DUTY_MAX = (1UL << PWM_BITS) - 1;
+// Latido: dos golpes y descanso, 32 pasos.
+const uint8_t LATIDO[32] = {
+  0, 64, 191, 255, 191, 64, 0, 48, 142, 190, 142, 48, 0, 0, 0, 0,
+  0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0
+};
+
+// Niveles de la vela (con algunas caídas), 32 pasos.
+const uint8_t VELA[32] = {
+  181, 159, 190, 223, 146, 149, 88, 186, 214, 147, 204, 167, 144, 151, 195, 193,
+  148, 170, 151, 98, 147, 212, 155, 168, 220, 220, 214, 103, 214, 190, 146, 168
+};
+
+// Lee una tabla cíclica con interpolación lineal; f es la fase (se toma su parte fraccionaria).
+float leerTabla(const uint8_t* t, uint8_t n, float f) {
+  f -= floorf(f);
+  float x = f * n;
+  uint8_t i = (uint8_t)x;
+  if (i >= n) i = n - 1;
+  float r = x - i;
+  uint8_t j = (i + 1) % n;
+  return (t[i] + (t[j] - (int)t[i]) * r) / 255.0f;
+}
+
+// Duración del siguiente tramo: irregular (tabla escalada) o pareja.
+uint8_t indiceGlobal = 0;
+uint16_t tramo(uint8_t &indice) {
+  uint32_t p = periodo;
+  if (!irregular) return p;
+  indice = (indice + 1) % N_TIEMPOS;
+  return (uint16_t)((uint32_t)TIEMPOS[indice] * p / 3500UL);
+}
+
+uint32_t aleatorio(uint32_t a, uint32_t b) { return a + esp_random() % (b - a + 1); }
+
+// ---------- Salida ----------
 
 void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1
   float b;
   float fd = fijoDuty;
   if (!(mascara & (1 << i))) {
-    b = 0.0f;                                      // canal deshabilitado
+    b = 0.0f;                                   // serie deshabilitada
   } else if (fd >= 0.0f) {
-    b = fd;                                        // modo de prueba
+    b = fd;                                     // prueba de brillo fijo
   } else if (!encendido) {
     b = 0.0f;
   } else {
-    // El fondo del desvanecido es el umbral, NUNCA cero: un instante en cero
-    // se ve como parpadeo al cambiar de bajada a subida.
-    if (nivel < 0.0f) nivel = 0.0f;
+    // El fondo es el umbral, NUNCA cero (un instante en cero se ve como parpadeo).
+    nivel = constrain(nivel, 0.0f, 1.0f);
     b = brilloMin + (brilloMax - brilloMin) * powf(nivel, gammaCurva);
   }
   uint32_t duty = (uint32_t)(b * DUTY_MAX + 0.5f);
@@ -129,9 +182,7 @@ void apagarTodo() {  // apagado real (actualizaciones), sin pasar por la curva
   rgbLedWrite(PIN_LED_PLACA, 0, 0, 0);
 }
 
-// Señal de "actualizando": las series parpadean 0.5 s encendidas / 0.5 s apagadas
-// (a 30 % de brillo) mientras se descarga el firmware nuevo. Se llama desde el
-// aviso de avance de la descarga, porque el programa principal está detenido.
+// Señal de "actualizando": 0.5 s encendidas / 0.5 s apagadas al 30 %.
 const float BRILLO_SENAL = 0.30f;
 void senalActualizando(int, int) {
   bool on = ((millis() / 500) % 2) == 0;
@@ -142,13 +193,120 @@ void senalActualizando(int, int) {
   rgbLedWrite(PIN_LED_PLACA, on ? 40 : 0, on ? 22 : 0, on ? 7 : 0);
 }
 
-// ---------- Ajustes en vivo (solo red local) ----------
-// http://<ip>/                       -> estado en JSON
-// http://<ip>/ajustar?min=&max=&gamma= -> cambia y guarda la curva
-// http://<ip>/fijo?duty=0.03&seg=30    -> mantiene un ciclo fijo (calibrar); duty=-1 cancela
+// ---------- Motor de efectos ----------
 
-WebServer servidor(80);
-bool servidorListo = false;
+Canal canales[N_CANALES];
+
+float    faseGlobal = 0.0f;   // ola y latido
+uint16_t cicloMs    = 7000;
+uint8_t  efectoActivo = 255;
+uint32_t ultimoMs   = 0;
+
+const float BASE_DESTELLOS = 0.06f;
+
+void iniciarEfecto(uint32_t ahora) {
+  efectoActivo = efecto;
+  faseGlobal = 0.0f;
+  indiceGlobal = 0;
+  for (uint8_t i = 0; i < N_CANALES; i++) {
+    Canal &c = canales[i];
+    c.inicioMs = ahora;
+    c.indice   = (i * 5) % N_TIEMPOS;
+    c.estado   = (i % 2 == 0) ? 1 : 0;
+    c.desde = c.hacia = 0.0f;
+    switch (efectoActivo) {
+      case EF_RESPIRA:
+        c.duracionMs = tramo(c.indice);
+        break;
+      case EF_VELA:
+        c.desde = c.hacia = VELA[(i * 11) % 32] / 255.0f;
+        c.duracionMs = 200;
+        break;
+      case EF_DESTELLOS:
+        c.estado = 0;
+        c.desde = c.hacia = BASE_DESTELLOS;
+        c.duracionMs = (uint16_t)aleatorio(300, 1500 + i * 700);
+        break;
+      default:
+        c.duracionMs = 1000;
+    }
+  }
+  cicloMs = (efectoActivo == EF_LATIDO) ? max<uint16_t>(tramo(indiceGlobal) / 2, 400)
+                                        : (uint16_t)min<uint32_t>(2UL * tramo(indiceGlobal), 60000UL);
+}
+
+float nivelRespira(Canal &c, uint32_t ahora) {
+  uint32_t t = ahora - c.inicioMs;
+  if (t >= c.duracionMs) {
+    c.estado = !c.estado;
+    c.duracionMs = tramo(c.indice);
+    c.inicioMs = ahora;
+    t = 0;
+  }
+  float x = (float)t / c.duracionMs;
+  return c.estado ? x : 1.0f - x;
+}
+
+float nivelVela(Canal &c, uint32_t ahora) {
+  uint32_t t = ahora - c.inicioMs;
+  if (t >= c.duracionMs) {
+    c.desde = c.hacia;
+    c.hacia = VELA[esp_random() % 32] / 255.0f;
+    uint32_t paso = periodo / 6;
+    c.duracionMs = (uint16_t)constrain(aleatorio(paso / 2, paso + paso / 2), 80UL, 4000UL);
+    c.inicioMs = ahora;
+    t = 0;
+  }
+  float x = (float)t / c.duracionMs;
+  return c.desde + (c.hacia - c.desde) * x;
+}
+
+float nivelDestellos(Canal &c, uint32_t ahora) {
+  uint32_t t = ahora - c.inicioMs;
+  uint32_t p = periodo;
+  if (t >= c.duracionMs) {
+    c.inicioMs = ahora;
+    t = 0;
+    if (c.estado == 0)      { c.estado = 1; c.duracionMs = (uint16_t)max<uint32_t>(p * 15 / 100, 120); }
+    else if (c.estado == 1) { c.estado = 2; c.duracionMs = (uint16_t)min<uint32_t>(p, 12000); }
+    else                    { c.estado = 0; c.duracionMs = (uint16_t)min<uint32_t>(aleatorio(p / 2, p * 3), 30000); }
+  }
+  float x = (float)t / c.duracionMs;
+  if (c.estado == 1) return BASE_DESTELLOS + (1.0f - BASE_DESTELLOS) * x;
+  if (c.estado == 2) return BASE_DESTELLOS + (1.0f - BASE_DESTELLOS) * (1.0f - x) * (1.0f - x);
+  return BASE_DESTELLOS;
+}
+
+void avanzarEfectos() {
+  uint32_t ahora = millis();
+  uint32_t dt = ahora - ultimoMs;
+  ultimoMs = ahora;
+  if (efecto != efectoActivo) iniciarEfecto(ahora);
+
+  if (efectoActivo == EF_OLA || efectoActivo == EF_LATIDO) {
+    faseGlobal += (float)dt / cicloMs;
+    if (faseGlobal >= 1.0f) {
+      faseGlobal -= floorf(faseGlobal);
+      cicloMs = (efectoActivo == EF_LATIDO) ? max<uint16_t>(tramo(indiceGlobal) / 2, 400)
+                                            : (uint16_t)min<uint32_t>(2UL * tramo(indiceGlobal), 60000UL);
+    }
+  }
+
+  for (uint8_t i = 0; i < N_CANALES; i++) {
+    float n;
+    switch (efectoActivo) {
+      case EF_RESPIRA:   n = nivelRespira(canales[i], ahora); break;
+      case EF_OLA:       n = leerTabla(SENO, 64, faseGlobal - i / 3.0f); break;
+      case EF_VELA:      n = nivelVela(canales[i], ahora); break;
+      case EF_DESTELLOS: n = nivelDestellos(canales[i], ahora); break;
+      case EF_LATIDO:    n = leerTabla(LATIDO, 32, faseGlobal - i * 0.06f); break;
+      default:           n = 1.0f;  // fijo
+    }
+    escribirBrillo(i, n);
+  }
+}
+
+// ---------- Ajustes guardados ----------
 
 void cargarAjustes() {
   Preferences p; p.begin("ajustes", true);
@@ -157,31 +315,37 @@ void cargarAjustes() {
   gammaCurva = p.getFloat("gamma", gammaCurva);
   encendido  = p.getBool("enc", true);
   mascara    = p.getUChar("masc", 0b111);
-  durMin     = p.getUShort("dmin", 2000);
-  durMax     = p.getUShort("dmax", 5000);
+  efecto     = p.getUChar("ef", EF_RESPIRA);
+  irregular  = p.getBool("irr", true);
+  periodo    = p.getUShort("per", 3500);
   revRemota  = p.getInt("rev", 0);
+  ordenHecha = p.getInt("orden", 0);
   p.end();
+  if (efecto >= N_EFECTOS) efecto = EF_RESPIRA;
 }
 
 void guardarAjustes() {
   Preferences p; p.begin("ajustes", false);
   p.putFloat("min", brilloMin); p.putFloat("max", brilloMax); p.putFloat("gamma", gammaCurva);
   p.putBool("enc", encendido); p.putUChar("masc", mascara);
-  p.putUShort("dmin", durMin); p.putUShort("dmax", durMax); p.putInt("rev", revRemota);
+  p.putUChar("ef", efecto); p.putBool("irr", irregular); p.putUShort("per", periodo);
+  p.putInt("rev", revRemota);
   p.end();
 }
 
-// Escala la tabla fija (2–5 s) al rango elegido en el panel, conservando su irregularidad.
-uint16_t duracionDe(uint8_t indice) {
-  uint32_t a = durMin, b = durMax;
-  if (b < a) b = a;
-  return (uint16_t)(a + ((uint32_t)(TIEMPOS[indice] - 2000) * (b - a)) / 3000UL);
-}
+// ---------- Ajustes en vivo (solo red local) ----------
+// http://<ip>/                         -> estado en JSON
+// http://<ip>/ajustar?min=&max=&gamma=  -> cambia y guarda la curva
+// http://<ip>/fijo?duty=0.03&seg=30     -> ciclo fijo para calibrar; duty=-1 cancela
+
+WebServer servidor(80);
+bool servidorListo = false;
 
 String estado() {
-  char b[200];
-  snprintf(b, sizeof b, "{\"version\":%d,\"min\":%.3f,\"max\":%.3f,\"gamma\":%.2f,\"fijo\":%.3f}\n",
-           FW_VERSION, brilloMin, brilloMax, gammaCurva, fijoDuty);
+  char b[220];
+  snprintf(b, sizeof b,
+           "{\"version\":%d,\"efecto\":%d,\"irregular\":%d,\"periodo\":%d,\"min\":%.3f,\"max\":%.3f,\"gamma\":%.2f,\"fijo\":%.3f,\"rev\":%ld}\n",
+           FW_VERSION, efecto, irregular ? 1 : 0, periodo, brilloMin, brilloMax, gammaCurva, (float)fijoDuty, (long)revRemota);
   return String(b);
 }
 
@@ -199,8 +363,8 @@ void iniciarServidor() {
     float d = servidor.hasArg("duty") ? servidor.arg("duty").toFloat() : -1.0f;
     uint32_t s = servidor.hasArg("seg") ? (uint32_t)servidor.arg("seg").toInt() : 30;
     if (s > 300) s = 300;
-    fijoDuty  = (d < 0.0f) ? -1.0f : constrain(d, 0.0f, 1.0f);
-    fijoHasta = millis() + s * 1000UL;
+    fijoDuty   = (d < 0.0f) ? -1.0f : constrain(d, 0.0f, 1.0f);
+    fijoHasta  = millis() + s * 1000UL;
     fijoRemoto = false;
     servidor.send(200, "application/json", estado());
   });
@@ -209,16 +373,6 @@ void iniciarServidor() {
 }
 
 // ---------- Auto-actualización desde ocre.mx ----------
-
-void revisarActualizacionSinVigilante();
-
-void revisarActualizacion() {
-  disableLoopWDT();   // la consulta y la descarga pueden tardar más que el vigilante
-  pausarRemoto = true;
-  revisarActualizacionSinVigilante();
-  pausarRemoto = false;
-  enableLoopWDT();
-}
 
 void revisarActualizacionSinVigilante() {
   NetworkClientSecure cliente;
@@ -252,39 +406,51 @@ void revisarActualizacionSinVigilante() {
   }
 }
 
-// ---------- Control remoto: tarea de consulta ----------
+void revisarActualizacion() {
+  disableLoopWDT();   // la consulta y la descarga pueden tardar más que el vigilante
+  pausarRemoto = true;
+  revisarActualizacionSinVigilante();
+  pausarRemoto = false;
+  enableLoopWDT();
+}
+
+// ---------- Control remoto: tarea con espera abierta ----------
 
 TaskHandle_t tareaRemota = nullptr;
 
-void aplicarLinea(const String &clave, const String &valor, bool &cambio, int32_t revNueva) {
-  if (revNueva == revRemota) return;  // ya aplicada; solo la prueba se atiende siempre
+void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   if (clave == "encendido")      { encendido = valor.toInt() != 0; cambio = true; }
   else if (clave == "canales")   { uint8_t m = 0; for (uint8_t i = 0; i < N_CANALES && i < valor.length(); i++) if (valor[i] == '1') m |= 1 << i; mascara = m; cambio = true; }
+  else if (clave == "efecto")    { int e = valor.toInt(); efecto = (e >= 0 && e < N_EFECTOS) ? e : EF_RESPIRA; cambio = true; }
+  else if (clave == "irregular") { irregular = valor.toInt() != 0; cambio = true; }
+  else if (clave == "periodo")   { periodo = constrain(valor.toInt(), 600, 12000); cambio = true; }
   else if (clave == "min")       { brilloMin  = constrain(valor.toFloat(), 0.0f, 0.3f); cambio = true; }
   else if (clave == "max")       { brilloMax  = constrain(valor.toFloat(), 0.05f, 1.0f); cambio = true; }
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
-  else if (clave == "durMin")    { durMin = constrain(valor.toInt(), 300, 30000); cambio = true; }
-  else if (clave == "durMax")    { durMax = constrain(valor.toInt(), 300, 30000); cambio = true; }
 }
 
-void consultarRemoto(NetworkClientSecure &cliente) {
-  HTTPClient http;
-  http.setTimeout(4000);
-  char url[220];
-  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s", URL_REMOTO, FW_VERSION,
+// Devuelve true si el servidor contestó bien.
+uint32_t ultimaDuracionMs = 0;   // cuánto tardó la última consulta
+bool ultimaConCambio = false;
+bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
+  char url[240];
+  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s&espera=1", URL_REMOTO, FW_VERSION,
            (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
            WiFi.localIP().toString().c_str());
-  if (!http.begin(cliente, url)) return;
+  if (!http.begin(cliente, url)) return false;
+  uint32_t t0 = millis();
   int codigo = http.GET();
-  if (codigo != 200) { http.end(); return; }
+  ultimaDuracionMs = millis() - t0;
+  if (codigo != 200) { http.end(); return false; }
   String cuerpo = http.getString();
   http.end();
-  if (cuerpo.indexOf("fin=1") < 0) return;  // respuesta incompleta: no aplicar nada
+  if (cuerpo.indexOf("fin=1") < 0) return false;  // respuesta incompleta: no aplicar nada
 
-  // Primero la revisión, para saber si hay que aplicar la configuración.
   int p = cuerpo.indexOf("rev=");
-  if (p < 0) return;
+  if (p < 0) return false;
   int32_t revNueva = cuerpo.substring(p + 4).toInt();
+  bool aplicar = (revNueva != revRemota);
+  ultimaConCambio = aplicar;
 
   bool cambio = false;
   float pDuty = -1.0f; int pSeg = 0;
@@ -297,34 +463,55 @@ void consultarRemoto(NetworkClientSecure &cliente) {
     int igual = linea.indexOf('=');
     if (igual <= 0) continue;
     String clave = linea.substring(0, igual), valor = linea.substring(igual + 1);
-    if (clave == "pruebaDuty") pDuty = valor.toFloat();
+    if (clave == "orden") {
+      int dos = valor.indexOf(':');
+      int32_t id = valor.toInt();
+      String tipo = dos > 0 ? valor.substring(dos + 1) : "";
+      if (id > 0 && id != ordenHecha) {
+        ordenHecha = id;
+        Preferences pr; pr.begin("ajustes", false); pr.putInt("orden", id); pr.end();  // antes de ejecutar: no se repite tras reiniciar
+        if (tipo == "reiniciar") pedirReinicio = true;
+        else if (tipo == "actualizar") pedirRevision = true;
+        Serial.printf("[REM] Orden %ld: %s\n", (long)id, tipo.c_str());
+      }
+    }
+    else if (clave == "pruebaDuty") pDuty = valor.toFloat();
     else if (clave == "pruebaSeg") pSeg = valor.toInt();
-    else aplicarLinea(clave, valor, cambio, revNueva);
+    else if (aplicar) aplicarLinea(clave, valor, cambio);
   }
   if (brilloMin > brilloMax) brilloMin = brilloMax;
 
   // Prueba de brillo fijo pedida desde el panel
   if (pSeg > 0 && pDuty >= 0.0f) {
-    fijoDuty = constrain(pDuty, 0.0f, 1.0f);
-    fijoHasta = millis() + (uint32_t)min(pSeg, 120) * 1000UL;
+    fijoDuty   = constrain(pDuty, 0.0f, 1.0f);
+    fijoHasta  = millis() + (uint32_t)min(pSeg, 120) * 1000UL;
     fijoRemoto = true;
   } else if (fijoRemoto) {
     fijoDuty = -1.0f; fijoRemoto = false;
   }
 
-  if (revNueva != revRemota) {
+  if (aplicar) {
     revRemota = revNueva;
     if (cambio) guardarAjustes();
     Serial.printf("[REM] Configuración rev %ld aplicada\n", (long)revNueva);
   }
+  return true;
 }
 
 void bucleRemoto(void *) {
   NetworkClientSecure cliente;
   cliente.useBuiltinCACertBundle();
+  HTTPClient http;
+  http.setReuse(true);       // conserva la conexión segura entre consultas
+  http.setTimeout(30000);    // el servidor retiene hasta 20 s
+  http.setConnectTimeout(8000);
   for (;;) {
-    if (!pausarRemoto && WiFi.status() == WL_CONNECTED) consultarRemoto(cliente);
-    vTaskDelay(pdMS_TO_TICKS(CONSULTA_CADA_MS));
+    if (pausarRemoto || WiFi.status() != WL_CONNECTED) { vTaskDelay(pdMS_TO_TICKS(1000)); continue; }
+    if (!consultarRemoto(http, cliente)) vTaskDelay(pdMS_TO_TICKS(3000));  // error: reintento en 3 s
+    // Si el servidor contestó rápido sin cambios, no está reteniendo la consulta:
+    // esperar 5 s para no saturarlo. Con espera abierta, volver a preguntar al instante.
+    else if (!ultimaConCambio && ultimaDuracionMs < 2000) vTaskDelay(pdMS_TO_TICKS(5000));
+    else vTaskDelay(pdMS_TO_TICKS(50));
   }
 }
 
@@ -397,41 +584,21 @@ void atenderWifi() {
 void setup() {
   Serial.begin(115200);
   cargarAjustes();
-
-  uint32_t ahora = millis();
-  for (uint8_t i = 0; i < N_CANALES; i++) {
-    ledcAttach(PINES[i], PWM_FREQ_HZ, PWM_BITS);
-    canales[i].indice     = (i * 5) % N_TIEMPOS;
-    canales[i].duracionMs = duracionDe(canales[i].indice);
-    canales[i].subiendo   = (i % 2 == 0);
-    canales[i].inicioMs   = ahora;
-    escribirBrillo(i, 0.0f);
-  }
-  Serial.printf("Series navidad v%d: fade irregular en %d canales\n", FW_VERSION, N_CANALES);
+  for (uint8_t i = 0; i < N_CANALES; i++) ledcAttach(PINES[i], PWM_FREQ_HZ, PWM_BITS);
+  ultimoMs = millis();
+  iniciarEfecto(ultimoMs);
+  Serial.printf("Series navidad v%d: efecto %d en %d canales\n", FW_VERSION, efecto, N_CANALES);
 
   iniciarWifi();
   enableLoopWDT();  // si el programa se traba más de unos segundos, la placa se reinicia sola
 }
 
 void loop() {
-  uint32_t ahora = millis();
-
-  for (uint8_t i = 0; i < N_CANALES; i++) {
-    Canal &c = canales[i];
-    uint32_t transcurrido = ahora - c.inicioMs;
-    if (transcurrido >= c.duracionMs) {
-      c.subiendo   = !c.subiendo;
-      c.indice     = (c.indice + 1) % N_TIEMPOS;
-      c.duracionMs = duracionDe(c.indice);
-      c.inicioMs   = ahora;
-      transcurrido = 0;
-    }
-    float t = (float)transcurrido / c.duracionMs;
-    escribirBrillo(i, c.subiendo ? t : 1.0f - t);
-  }
-
+  avanzarEfectos();
   atenderWifi();
   if (fijoDuty >= 0.0f && (int32_t)(millis() - fijoHasta) >= 0) { fijoDuty = -1.0f; fijoRemoto = false; }
   if (servidorListo) servidor.handleClient();
+  if (pedirReinicio) { apagarTodo(); delay(300); ESP.restart(); }
+  if (pedirRevision && WiFi.status() == WL_CONNECTED) { pedirRevision = false; ultimaRevision = millis(); revisarActualizacion(); }
   delay(10);
 }
