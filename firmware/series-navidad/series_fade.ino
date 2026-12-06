@@ -16,6 +16,10 @@
   (BC327) en GPIO 4 escucha el cuarto; el efecto elegido sube de brillo con el
   volumen, da un pulso en cada golpe y avanza más rápido con música intensa.
 
+  MP3 (v18): el panel sube MP3 al hosting y la placa los reproduce por streaming
+  en la misma bocina (delta-sigma por I2S en GPIO 11), con ecualizador de graves
+  y agudos; las luces siguen graves (serie 1), medios (2) y agudos (3).
+
   Música (v17): 15 piezas de dominio público (villancicos completos y clásicos)
   con reproducción en secuencia de las que se elijan en el panel. Antes (v12): 5 villancicos en una bocina
   conectada a GPIO 11 con un transistor. Mientras suena, las luces siguen las
@@ -38,6 +42,9 @@
 #include <NetworkClientSecure.h>
 #include <Preferences.h>
 #include <WebServer.h>
+#include <AudioGeneratorMP3.h>      // biblioteca ESP8266Audio (Earle F. Philhower)
+#include <AudioOutputI2SNoDAC.h>
+#include <AudioFileSourceBuffer.h>
 
 // Credenciales Wi-Fi: NUNCA van en el firmware publicado.
 // - Compilación de aprovisionamiento (por USB, con secrets.h): las guarda en la NVS.
@@ -50,7 +57,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 17
+#define FW_VER 18
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -101,6 +108,8 @@ volatile bool     pedirParar    = false; // orden "parar"
 volatile bool     pedirSecuencia = false; // orden "secuencia": tocar la lista elegida
 volatile uint16_t listaSel      = 0x7FFF; // bit i = canción i incluida en la secuencia
 volatile bool     enSecuencia   = false;  // para el reporte al panel
+volatile int8_t   graves        = 0;      // dB, -12..+12 (MP3)
+volatile int8_t   agudos        = 0;      // dB, -12..+12 (MP3)
 volatile uint8_t  volumen       = 60;    // 0..100
 volatile int8_t   tono          = 0;     // semitonos (-12..+12) para todas las canciones
 volatile bool     sincro        = false; // efecto sigue la música del micrófono
@@ -678,6 +687,163 @@ void avanzarEfectos() {
   }
 }
 
+// ---------- MP3 por streaming ----------
+const char* URL_AUDIO = "https://apps.ocre.mx/series-navidad/api/audio.php?id=";
+
+// Fuente HTTPS para el decodificador (lee el MP3 del hosting mientras suena).
+class FuenteHTTPS : public AudioFileSource {
+ public:
+  bool abrir(const char *url) {
+    cliente.useBuiltinCACertBundle();
+    http.setTimeout(8000);
+    if (!http.begin(cliente, url)) return false;
+    if (http.GET() != 200) { http.end(); return false; }
+    tam = http.getSize(); pos = 0; flujo = http.getStreamPtr(); abierta = (flujo != nullptr);
+    return abierta;
+  }
+  uint32_t read(void *d, uint32_t len) override { return leer(d, len, true); }
+  uint32_t readNonBlock(void *d, uint32_t len) override { return leer(d, len, false); }
+  bool seek(int32_t, int) override { return false; }
+  bool close() override { if (abierta) { http.end(); abierta = false; } return true; }
+  bool isOpen() override { return abierta; }
+  uint32_t getSize() override { return tam > 0 ? (uint32_t)tam : 0; }
+  uint32_t getPos() override { return pos; }
+ private:
+  uint32_t leer(void *d, uint32_t len, bool bloquear) {
+    if (!abierta || !flujo) return 0;
+    if (tam > 0 && pos >= (uint32_t)tam) return 0;
+    uint32_t n = 0, t0 = millis();
+    while (n < len) {
+      int disp = flujo->available();
+      if (disp > 0) {
+        int k = flujo->read((uint8_t *)d + n, min<uint32_t>(len - n, (uint32_t)disp));
+        if (k > 0) { n += k; pos += k; }
+      } else {
+        if (!bloquear || n > 0 || !flujo->connected() || millis() - t0 > 4000) break;
+        delay(2);
+      }
+    }
+    return n;
+  }
+  NetworkClientSecure cliente;
+  HTTPClient http;
+  NetworkClient *flujo = nullptr;
+  int tam = -1;
+  uint32_t pos = 0;
+  bool abierta = false;
+};
+
+// Filtro biquad (fórmulas de R. Bristow-Johnson) para graves y agudos.
+struct Biquad {
+  float b0 = 1, b1 = 0, b2 = 0, a1 = 0, a2 = 0, x1 = 0, x2 = 0, y1 = 0, y2 = 0;
+  void repisa(bool baja, float f0, float dB, float fs) {
+    float A = powf(10.0f, dB / 40.0f), w = 2.0f * PI * f0 / fs, c = cosf(w), s = sinf(w);
+    float al = s / 2.0f * sqrtf(2.0f), r = 2.0f * sqrtf(A) * al, a0;
+    if (baja) {
+      b0 = A * ((A + 1) - (A - 1) * c + r); b1 = 2 * A * ((A - 1) - (A + 1) * c); b2 = A * ((A + 1) - (A - 1) * c - r);
+      a0 = (A + 1) + (A - 1) * c + r; a1 = -2 * ((A - 1) + (A + 1) * c); a2 = (A + 1) + (A - 1) * c - r;
+    } else {
+      b0 = A * ((A + 1) + (A - 1) * c + r); b1 = -2 * A * ((A - 1) + (A + 1) * c); b2 = A * ((A + 1) + (A - 1) * c - r);
+      a0 = (A + 1) - (A - 1) * c + r; a1 = 2 * ((A - 1) - (A + 1) * c); a2 = (A + 1) - (A - 1) * c - r;
+    }
+    b0 /= a0; b1 /= a0; b2 /= a0; a1 /= a0; a2 /= a0;
+  }
+  float paso(float x) {
+    float y = b0 * x + b1 * x1 + b2 * x2 - a1 * y1 - a2 * y2;
+    x2 = x1; x1 = x; y2 = y1; y1 = y; return y;
+  }
+};
+
+// Medidores por banda para las luces (0..1, con ganancia automática).
+volatile float mp3Banda[N_CANALES] = {0, 0, 0};
+
+// Salida: mezcla a mono, ecualiza, aplica volumen y mide; luego delta-sigma por I2S.
+class SalidaBocina : public AudioOutputI2SNoDAC {
+ public:
+  bool SetRate(int hz) override { fs = hz > 0 ? hz : 44100; preparar(); return AudioOutputI2SNoDAC::SetRate(hz); }
+  void preparar() {
+    eqG = graves; eqA = agudos;
+    bajo.repisa(true, 150.0f, eqG, fs); alto.repisa(false, 3500.0f, eqA, fs);
+    kLP1 = 1.0f - expf(-2.0f * PI * 200.0f / fs); kLP2 = 1.0f - expf(-2.0f * PI * 2500.0f / fs);
+  }
+  bool ConsumeSample(int16_t muestra[2]) override {
+    if (!pendiente) {
+      if (eqG != graves || eqA != agudos) preparar();
+      float x = (muestra[0] + (float)muestra[1]) * 0.5f;
+      float y = alto.paso(bajo.paso(x)) * (volumen / 100.0f);
+      int v = (int)constrain(y, -32767.0f, 32767.0f);
+      salida[0] = salida[1] = (int16_t)v;
+      // bandas: graves < 200 Hz, agudos > 2.5 kHz, medios el resto
+      lp1 += (x - lp1) * kLP1; lp2 += (x - lp2) * kLP2;
+      float e[3] = {fabsf(lp1), fabsf(lp2 - lp1), fabsf(x - lp2)};
+      for (uint8_t i = 0; i < 3; i++) {
+        env[i] += (e[i] - env[i]) * (e[i] > env[i] ? 0.01f : 0.0006f);
+        pico[i] = max(pico[i] * 0.99997f, env[i]);
+      }
+      if (++cuenta >= 256) {
+        cuenta = 0;
+        for (uint8_t i = 0; i < 3; i++) mp3Banda[i] = constrain(env[i] / max(pico[i], 300.0f), 0.0f, 1.0f);
+      }
+    }
+    pendiente = !AudioOutputI2SNoDAC::ConsumeSample(salida);   // si el búfer está lleno, se reintenta igual
+    return !pendiente;
+  }
+ private:
+  int fs = 44100; int8_t eqG = 0, eqA = 0;
+  Biquad bajo, alto;
+  float kLP1 = 0.03f, kLP2 = 0.3f, lp1 = 0, lp2 = 0, env[3] = {0, 0, 0}, pico[3] = {300, 300, 300};
+  int16_t salida[2] = {0, 0}; bool pendiente = false; uint16_t cuenta = 0;
+};
+
+volatile bool  pedirMp3 = false, pararMp3 = false, mp3Sonando = false;
+volatile uint8_t mp3Avance = 0;          // % reproducido (para el panel)
+char mp3Id[40] = "";
+
+void bocinaComoTono();                   // definida en el motor de música
+
+void tareaAudio(void *) {
+  AudioGeneratorMP3 *mp3 = nullptr; FuenteHTTPS *fuente = nullptr;
+  AudioFileSourceBuffer *bufer = nullptr; SalidaBocina *salida = nullptr;
+  auto liberar = [&]() {
+    if (mp3) { mp3->stop(); delete mp3; mp3 = nullptr; }
+    if (bufer) { delete bufer; bufer = nullptr; }
+    if (fuente) { fuente->close(); delete fuente; fuente = nullptr; }
+    if (salida) { delete salida; salida = nullptr; }
+    if (mp3Sonando) { mp3Sonando = false; bocinaComoTono(); }
+    mp3Avance = 0;
+    for (uint8_t i = 0; i < N_CANALES; i++) mp3Banda[i] = 0;
+  };
+  for (;;) {
+    if (pedirMp3) {
+      pedirMp3 = false; pararMp3 = false;
+      liberar();
+      String url = String(URL_AUDIO) + mp3Id;
+      fuente = new FuenteHTTPS();
+      if (fuente->abrir(url.c_str())) {
+        ledcDetach(PIN_BOCINA);                       // la bocina pasa del tono (LEDC) al I2S
+        salida = new SalidaBocina();
+        salida->SetPinout(5, 6, PIN_BOCINA);          // 5 y 6: relojes I2S, no se conectan
+        bufer = new AudioFileSourceBuffer(fuente, 8192);
+        mp3 = new AudioGeneratorMP3();
+        mp3Sonando = true;
+        if (!mp3->begin(bufer, salida)) liberar();
+        else Serial.printf("[MP3] %s\n", mp3Id);
+      } else {
+        Serial.println("[MP3] No se pudo abrir");
+        liberar();
+      }
+    }
+    if (mp3 && mp3->isRunning()) {
+      if (pararMp3 || !mp3->loop()) { pararMp3 = false; liberar(); }
+      else if (fuente && fuente->getSize()) mp3Avance = (uint8_t)min<uint32_t>(100, (uint64_t)fuente->getPos() * 100 / fuente->getSize());
+      vTaskDelay(1);
+    } else {
+      if (mp3) liberar();
+      vTaskDelay(pdMS_TO_TICKS(20));
+    }
+  }
+}
+
 // ---------- Motor de música ----------
 
 int8_t   cancion = -1;      // canción que suena (-1 = ninguna)
@@ -687,7 +853,10 @@ bool     notaSonando = false;
 uint8_t  notaMin = 127, notaMax = 0;
 float    envolvente[N_CANALES] = {0, 0, 0};
 
-void silencio() { ledcWrite(PIN_BOCINA, 0); }
+void silencio() { if (!mp3Sonando) ledcWrite(PIN_BOCINA, 0); }
+
+// Devuelve la bocina al modo de tonos (LEDC) cuando termina un MP3.
+void bocinaComoTono() { ledcAttach(PIN_BOCINA, 2000, 10); ledcWrite(PIN_BOCINA, 0); }
 
 void tocarNota(uint8_t n) {
   if (n == 0 || volumen == 0) { silencio(); return; }
@@ -746,7 +915,13 @@ uint32_t siguienteEn = 0;
 
 // Devuelve true mientras suena una canción (los efectos quedan en pausa).
 bool avanzarMusica() {
-  if (pedirParar) { pedirParar = false; pedirCancion = -1; pedirSecuencia = false; enSecuencia = false; siguientePendiente = -1; if (cancion >= 0) terminarCancion(); }
+  if (pedirParar) { pedirParar = false; pedirCancion = -1; pedirSecuencia = false; enSecuencia = false; siguientePendiente = -1; pararMp3 = true; if (cancion >= 0) terminarCancion(); }
+  if ((pedirCancion >= 0 || pedirSecuencia) && mp3Sonando) { pararMp3 = true; return true; }  // primero termina el MP3
+  if (mp3Sonando) {   // luces al ritmo del MP3: graves, medios y agudos
+    static float suave[N_CANALES] = {0, 0, 0};
+    for (uint8_t i = 0; i < N_CANALES; i++) { suave[i] += (mp3Banda[i] - suave[i]) * 0.35f; escribirBrillo(i, suave[i]); }
+    return true;
+  }
   if (pedirCancion >= 0) { int8_t n = pedirCancion; pedirCancion = -1; enSecuencia = false; siguientePendiente = -1; iniciarCancion(n); }
   if (pedirSecuencia) {
     pedirSecuencia = false;
@@ -810,6 +985,8 @@ void cargarAjustes() {
   ordenHecha = p.getInt("orden", 0);
   volumen    = p.getUChar("vol", 60);
   listaSel   = p.getUShort("lista", 0x7FFF);
+  graves     = p.getChar("graves", 0);
+  agudos     = p.getChar("agudos", 0);
   tono       = p.getChar("tono", 0);
   sincro     = MIC_INSTALADO && p.getBool("sincro", false);
   sensibilidad = p.getUChar("sens", 60);
@@ -826,7 +1003,7 @@ void guardarAjustes() {
   p.putBool("enc", encendido); p.putUChar("masc", mascara);
   p.putUChar("ef", efecto); p.putBool("irr", irregular); p.putUShort("per", periodo);
   p.putInt("rev", revRemota);
-  p.putUChar("vol", volumen); p.putUShort("lista", listaSel); p.putChar("tono", tono); p.putBool("sincro", sincro); p.putUChar("sens", sensibilidad); p.putInt("fw", FW_VERSION);
+  p.putUChar("vol", volumen); p.putUShort("lista", listaSel); p.putChar("graves", graves); p.putChar("agudos", agudos); p.putChar("tono", tono); p.putBool("sincro", sincro); p.putUChar("sens", sensibilidad); p.putInt("fw", FW_VERSION);
   p.end();
 }
 
@@ -925,6 +1102,8 @@ void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   else if (clave == "max")       { brilloMax  = constrain(valor.toFloat(), 0.05f, 1.0f); cambio = true; }
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
   else if (clave == "volumen")   { volumen = constrain(valor.toInt(), 0, 100); cambio = true; }
+  else if (clave == "graves")    { graves = constrain(valor.toInt(), -12, 12); cambio = true; }
+  else if (clave == "agudos")    { agudos = constrain(valor.toInt(), -12, 12); cambio = true; }
   else if (clave == "lista")     { uint16_t m = 0; for (uint8_t i = 0; i < 16 && i < valor.length(); i++) if (valor[i] == '1') m |= 1 << i; listaSel = m; cambio = true; }
   else if (clave == "tono")      { tono = constrain(valor.toInt(), -12, 12); cambio = true; }
   else if (clave == "sincro")    { sincro = MIC_INSTALADO && valor.toInt() != 0; cambio = true; }
@@ -941,6 +1120,7 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
            (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
            WiFi.localIP().toString().c_str(), cancionSonando, cancionResta);
   if (enSecuencia) strncat(url, "&sec=1", sizeof url - strlen(url) - 1);
+  if (mp3Sonando) { char m[48]; snprintf(m, sizeof m, "&mp3=%s&avance=%u", mp3Id, mp3Avance); strncat(url, m, sizeof url - strlen(url) - 1); }
   // Medidor activo: consultas cortas y seguidas con el nivel del micrófono; si no, espera abierta.
   snprintf(url2, sizeof url2, "%s&nivel=%d&pico=%d&golpes=%lu&umbral=%d&piso=%d%s", url, (int)(micCorta * 10), (int)(micPico * 10),
            (unsigned long)micGolpes, (int)(umbralRuido() * 10), (int)(micPiso * 10), medirSeg > 0 ? "" : "&espera=1");
@@ -980,6 +1160,11 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
         if (tipo == "reiniciar") pedirReinicio = true;
         else if (tipo == "actualizar") pedirRevision = true;
         else if (tipo == "parar") pedirParar = true;
+        else if (tipo.startsWith("mp3") && tipo.length() > 3 && tipo.length() < 36) {
+          strncpy(mp3Id, tipo.c_str() + 3, sizeof mp3Id - 1); mp3Id[sizeof mp3Id - 1] = 0;
+          if (cancion >= 0) pedirParar = true;   // detiene la melodía
+          enSecuencia = false; pedirMp3 = true;
+        }
         else if (tipo == "secuencia") pedirSecuencia = true;
         else if (tipo.startsWith("tocar")) { int c = tipo.substring(5).toInt(); if (c >= 0 && c < N_CANCIONES) pedirCancion = c; }
         Serial.printf("[REM] Orden %ld: %s\n", (long)id, tipo.c_str());
@@ -1102,6 +1287,7 @@ void setup() {
   // La bocina usa otra resolución (10 bits) para tener su propio temporizador:
   // cambiar su frecuencia nunca toca el PWM de las series.
   ledcAttach(PIN_BOCINA, 2000, 10);
+  xTaskCreatePinnedToCore(tareaAudio, "audio", 12288, nullptr, 2, nullptr, 1);
   ledcWrite(PIN_BOCINA, 0);
   ultimoMs = millis();
   relojEfecto = ultimoMs;
