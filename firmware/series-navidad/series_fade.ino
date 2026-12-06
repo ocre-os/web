@@ -45,7 +45,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 12
+#define FW_VER 13
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -64,7 +64,7 @@ const uint8_t PIN_LED_PLACA = 48;             // LED RGB integrado
 const uint8_t PIN_BOCINA    = 11;             // base del 2N2222A (330 Ω)
 
 const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido)
-const uint8_t  PWM_BITS    = 12;    // 0..4095
+const uint8_t  PWM_BITS    = 14;    // 0..16383: pasos de 0.006 % para graduar fino el umbral
 const uint32_t DUTY_MAX    = (1UL << PWM_BITS) - 1;
 const bool     INVERTIR    = false; // opto encendido = serie encendida
 
@@ -92,6 +92,7 @@ volatile bool     pedirReinicio = false; // orden "reiniciar"
 volatile int8_t   pedirCancion  = -1;    // orden "tocarN"
 volatile bool     pedirParar    = false; // orden "parar"
 volatile uint8_t  volumen       = 60;    // 0..100
+volatile int8_t   tono          = 0;     // semitonos (-12..+12) para todas las canciones
 volatile int8_t   cancionSonando = -1;   // para el reporte al panel
 volatile uint16_t cancionResta   = 0;    // s que faltan
 
@@ -374,7 +375,7 @@ void silencio() { ledcWrite(PIN_BOCINA, 0); }
 
 void tocarNota(uint8_t n) {
   if (n == 0 || volumen == 0) { silencio(); return; }
-  float f = 440.0f * powf(2.0f, (n + CANCIONES[cancion].transponer - 69) / 12.0f);
+  float f = 440.0f * powf(2.0f, (n + CANCIONES[cancion].transponer + tono - 69) / 12.0f);
   ledcChangeFrequency(PIN_BOCINA, (uint32_t)(f + 0.5f), 10);
   ledcWrite(PIN_BOCINA, (uint32_t)(volumen * 5.12f));  // 100 % = 50 % de ciclo (lo más fuerte)
 }
@@ -455,6 +456,7 @@ void cargarAjustes() {
   revRemota  = p.getInt("rev", 0);
   ordenHecha = p.getInt("orden", 0);
   volumen    = p.getUChar("vol", 60);
+  tono       = p.getChar("tono", 0);
   // Tras actualizar el firmware, volver a aplicar toda la configuración del panel
   // (la v11 no tomó el efecto porque la revisión ya estaba guardada por la v10).
   if (p.getInt("fw", 0) != FW_VERSION) revRemota = 0;
@@ -468,7 +470,7 @@ void guardarAjustes() {
   p.putBool("enc", encendido); p.putUChar("masc", mascara);
   p.putUChar("ef", efecto); p.putBool("irr", irregular); p.putUShort("per", periodo);
   p.putInt("rev", revRemota);
-  p.putUChar("vol", volumen); p.putInt("fw", FW_VERSION);
+  p.putUChar("vol", volumen); p.putChar("tono", tono); p.putInt("fw", FW_VERSION);
   p.end();
 }
 
@@ -567,6 +569,7 @@ void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   else if (clave == "max")       { brilloMax  = constrain(valor.toFloat(), 0.05f, 1.0f); cambio = true; }
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
   else if (clave == "volumen")   { volumen = constrain(valor.toInt(), 0, 100); cambio = true; }
+  else if (clave == "tono")      { tono = constrain(valor.toInt(), -12, 12); cambio = true; }
 }
 
 // Devuelve true si el servidor contestó bien.
