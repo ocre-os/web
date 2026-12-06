@@ -49,7 +49,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 14
+#define FW_VER 15
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -260,24 +260,30 @@ void senalActualizando(int, int) {
 // ---------- Escucha (micrófono) ----------
 // Una tarea lee el micrófono cada milisegundo y calcula: energía corta (~50 ms),
 // energía larga (~1.5 s), un pico que decae despacio y un contador de golpes.
-volatile float    micCorta = 0, micLarga = 0, micPico = 0;
+volatile float    micCorta = 0, micLarga = 0, micPico = 0, micPiso = 8;
 volatile uint32_t micGolpes = 0;
 TaskHandle_t tareaMic = nullptr;
 
-float umbralRuido() { return 5.0f + (100 - sensibilidad) * 2.0f; }  // en cuentas del ADC
+// Umbral automático: un poco arriba del ruido de fondo medido; la sensibilidad
+// decide cuánto (100 % = justo arriba del ruido, 0 % = 4 veces el ruido).
+float umbralRuido() { return micPiso * (1.15f + (100 - sensibilidad) * 0.03f) + 1.0f; }
 
 void bucleMic(void *) {
   float dc = 2000.0f;
   uint32_t ultimoGolpe = 0;
   for (;;) {
     int suma = 0;
-    for (uint8_t k = 0; k < 4; k++) suma += analogRead(PIN_MIC);
-    float x = suma / 4.0f;
+    for (uint8_t k = 0; k < 16; k++) suma += analogRead(PIN_MIC);   // promedio: baja el ruido del ADC
+    float x = suma / 16.0f;
     dc += (x - dc) * 0.002f;                 // nivel medio (~0.5 s)
     float v = fabsf(x - dc);
     float c = micCorta + (v - micCorta) * 0.02f;    // ~50 ms
     float l = micLarga + (v - micLarga) * 0.0007f;  // ~1.5 s
     micCorta = c; micLarga = l;
+    // ruido de fondo: baja rápido con el silencio, sube muy despacio (~10 s)
+    float ps = micPiso;
+    ps += (c < ps) ? (c - ps) * 0.01f : (c - ps) * 0.0001f;
+    micPiso = ps;
     float pk = micPico * 0.99995f; if (c > pk) pk = c; micPico = pk;  // decae en ~20 s
     uint32_t t = millis();
     if (c > l * 1.5f && c > umbralRuido() && t - ultimoGolpe > 180) { ultimoGolpe = t; micGolpes++; }
@@ -649,8 +655,8 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
            (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
            WiFi.localIP().toString().c_str(), cancionSonando, cancionResta);
   // Medidor activo: consultas cortas y seguidas con el nivel del micrófono; si no, espera abierta.
-  snprintf(url2, sizeof url2, "%s&nivel=%d&pico=%d&golpes=%lu&umbral=%d%s", url, (int)micCorta, (int)micPico,
-           (unsigned long)micGolpes, (int)umbralRuido(), medirSeg > 0 ? "" : "&espera=1");
+  snprintf(url2, sizeof url2, "%s&nivel=%d&pico=%d&golpes=%lu&umbral=%d&piso=%d%s", url, (int)(micCorta * 10), (int)(micPico * 10),
+           (unsigned long)micGolpes, (int)(umbralRuido() * 10), (int)(micPiso * 10), medirSeg > 0 ? "" : "&espera=1");
   if (!http.begin(cliente, url2)) return false;
   uint32_t t0 = millis();
   int codigo = http.GET();
