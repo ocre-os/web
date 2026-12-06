@@ -49,7 +49,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 15
+#define FW_VER 16
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -67,6 +67,7 @@ const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (serie 1, 2
 const uint8_t PIN_LED_PLACA = 48;             // LED RGB integrado
 const uint8_t PIN_BOCINA    = 11;             // base del 2N2222A (330 Ω)
 const uint8_t PIN_MIC       = 4;              // salida del amplificador del micrófono (ADC1)
+const bool    MIC_INSTALADO = false;          // v16: el micrófono ya no se usa; la sincronía queda desactivada
 
 const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido)
 const uint8_t  PWM_BITS    = 14;    // 0..16383: pasos de 0.006 % para graduar fino el umbral
@@ -526,7 +527,7 @@ void cargarAjustes() {
   ordenHecha = p.getInt("orden", 0);
   volumen    = p.getUChar("vol", 60);
   tono       = p.getChar("tono", 0);
-  sincro     = p.getBool("sincro", false);
+  sincro     = MIC_INSTALADO && p.getBool("sincro", false);
   sensibilidad = p.getUChar("sens", 60);
   // Tras actualizar el firmware, volver a aplicar toda la configuración del panel
   // (la v11 no tomó el efecto porque la revisión ya estaba guardada por la v10).
@@ -641,7 +642,7 @@ void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
   else if (clave == "volumen")   { volumen = constrain(valor.toInt(), 0, 100); cambio = true; }
   else if (clave == "tono")      { tono = constrain(valor.toInt(), -12, 12); cambio = true; }
-  else if (clave == "sincro")    { sincro = valor.toInt() != 0; cambio = true; }
+  else if (clave == "sincro")    { sincro = MIC_INSTALADO && valor.toInt() != 0; cambio = true; }
   else if (clave == "sens")      { sensibilidad = constrain(valor.toInt(), 0, 100); cambio = true; }
 }
 
@@ -818,9 +819,11 @@ void setup() {
   ultimoMs = millis();
   relojEfecto = ultimoMs;
   iniciarEfecto(relojEfecto);
-  analogReadResolution(12);
-  analogSetPinAttenuation(PIN_MIC, ADC_11db);
-  xTaskCreatePinnedToCore(bucleMic, "mic", 3072, nullptr, 2, &tareaMic, 1);
+  if (MIC_INSTALADO) {
+    analogReadResolution(12);
+    analogSetPinAttenuation(PIN_MIC, ADC_11db);
+    xTaskCreatePinnedToCore(bucleMic, "mic", 3072, nullptr, 2, &tareaMic, 1);
+  }
   Serial.printf("Series navidad v%d: efecto %d en %d canales\n", FW_VERSION, efecto, N_CANALES);
 
   iniciarWifi();
