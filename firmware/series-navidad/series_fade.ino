@@ -20,6 +20,7 @@
 #include <HTTPUpdate.h>
 #include <NetworkClientSecure.h>
 #include <Preferences.h>
+#include <WebServer.h>
 
 // Credenciales Wi-Fi: NUNCA van en el firmware publicado.
 // - Compilación de aprovisionamiento (por USB, con secrets.h): las guarda en la
@@ -41,15 +42,38 @@ const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
 const uint32_t REVISAR_CADA_MS = 60UL * 60UL * 1000UL;  // cada hora
 const uint32_t PRIMERA_REVISION_MS = 20000;              // 20 s tras conectar
 
+// ---------- Control remoto (panel en apps.ocre.mx/series-navidad/) ----------
+// La placa consulta la configuración cada CONSULTA_CADA_MS en una tarea aparte
+// (núcleo 0) para que la conexión HTTPS nunca interrumpa el desvanecido.
+const char*    URL_REMOTO       = "https://apps.ocre.mx/series-navidad/api/dispositivo.php";
+const uint32_t CONSULTA_CADA_MS = 5000;
+
 // ---------- Configuración ----------
 
 const uint8_t N_CANALES = 3;                 // 1 canal por serie
 const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (canal 1, 2, 3)
 const uint8_t PIN_LED_PLACA = 48;            // LED RGB integrado
 
-const uint32_t PWM_FREQ_HZ = 2400;  // múltiplo exacto de 120 Hz: sin batido con la red
+const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido); pulsos largos encienden mejor en niveles bajos
 const uint8_t  PWM_BITS    = 12;             // 0..4095
-const float    BRILLO_MAX  = 0.60f;          // tope de brillo
+
+// Ajustes de brillo (se guardan en la NVS y se cambian en vivo desde http://<ip>/ajustar)
+float brilloMin   = 0.02f;  // piso: umbral donde la serie apenas enciende (evita el "apagón de golpe")
+float brilloMax   = 0.60f;  // tope de brillo
+float gammaCurva  = 2.4f;   // curva perceptual
+
+// Modo de prueba: mantiene un ciclo de trabajo fijo para calibrar el piso
+volatile float    fijoDuty  = -1.0f;   // <0 = desactivado
+volatile uint32_t fijoHasta = 0;
+volatile bool     fijoRemoto = false;  // la prueba la pidió el panel
+
+// Ajustes que también llegan del panel remoto
+volatile bool     encendido = true;
+volatile uint8_t  mascara   = 0b111;   // bit i = canal i habilitado
+volatile uint16_t durMin    = 2000;    // ms
+volatile uint16_t durMax    = 5000;    // ms
+volatile int32_t  revRemota = 0;       // revisión de configuración aplicada
+volatile bool     pausarRemoto = false; // durante la auto-actualización
 
 const uint8_t COLOR_R = 255, COLOR_G = 140, COLOR_B = 45;  // blanco cálido
 const float   BRILLO_LED_PLACA = 0.25f;
@@ -75,14 +99,24 @@ struct Canal {
 Canal canales[N_CANALES];
 const uint32_t DUTY_MAX = (1UL << PWM_BITS) - 1;
 
-void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1, curva t*t
-  float b = nivel * nivel * BRILLO_MAX;
-  uint32_t duty = (uint32_t)(b * DUTY_MAX);
+void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1
+  float b;
+  float fd = fijoDuty;
+  if (!(mascara & (1 << i))) {
+    b = 0.0f;                                      // canal deshabilitado
+  } else if (fd >= 0.0f) {
+    b = fd;                                        // modo de prueba
+  } else if (!encendido || nivel <= 0.0005f) {
+    b = 0.0f;
+  } else {
+    b = brilloMin + (brilloMax - brilloMin) * powf(nivel, gammaCurva);
+  }
+  uint32_t duty = (uint32_t)(b * DUTY_MAX + 0.5f);
   if (INVERTIR) duty = DUTY_MAX - duty;
   ledcWrite(PINES[i], duty);
 
   if (i == 0) {
-    float k = nivel * nivel * BRILLO_LED_PLACA;
+    float k = (b > 0.0f ? nivel * nivel : 0.0f) * BRILLO_LED_PLACA;
     rgbLedWrite(PIN_LED_PLACA, COLOR_R * k, COLOR_G * k, COLOR_B * k);
   }
 }
@@ -91,13 +125,81 @@ void apagarTodo() {
   for (uint8_t i = 0; i < N_CANALES; i++) escribirBrillo(i, 0.0f);
 }
 
+// ---------- Ajustes en vivo (solo red local) ----------
+// http://<ip>/                       -> estado en JSON
+// http://<ip>/ajustar?min=&max=&gamma= -> cambia y guarda la curva
+// http://<ip>/fijo?duty=0.03&seg=30    -> mantiene un ciclo fijo (calibrar); duty=-1 cancela
+
+WebServer servidor(80);
+bool servidorListo = false;
+
+void cargarAjustes() {
+  Preferences p; p.begin("ajustes", true);
+  brilloMin  = p.getFloat("min", brilloMin);
+  brilloMax  = p.getFloat("max", brilloMax);
+  gammaCurva = p.getFloat("gamma", gammaCurva);
+  encendido  = p.getBool("enc", true);
+  mascara    = p.getUChar("masc", 0b111);
+  durMin     = p.getUShort("dmin", 2000);
+  durMax     = p.getUShort("dmax", 5000);
+  revRemota  = p.getInt("rev", 0);
+  p.end();
+}
+
+void guardarAjustes() {
+  Preferences p; p.begin("ajustes", false);
+  p.putFloat("min", brilloMin); p.putFloat("max", brilloMax); p.putFloat("gamma", gammaCurva);
+  p.putBool("enc", encendido); p.putUChar("masc", mascara);
+  p.putUShort("dmin", durMin); p.putUShort("dmax", durMax); p.putInt("rev", revRemota);
+  p.end();
+}
+
+// Escala la tabla fija (2–5 s) al rango elegido en el panel, conservando su irregularidad.
+uint16_t duracionDe(uint8_t indice) {
+  uint32_t a = durMin, b = durMax;
+  if (b < a) b = a;
+  return (uint16_t)(a + ((uint32_t)(TIEMPOS[indice] - 2000) * (b - a)) / 3000UL);
+}
+
+String estado() {
+  char b[200];
+  snprintf(b, sizeof b, "{\"version\":%d,\"min\":%.3f,\"max\":%.3f,\"gamma\":%.2f,\"fijo\":%.3f}\n",
+           FW_VERSION, brilloMin, brilloMax, gammaCurva, fijoDuty);
+  return String(b);
+}
+
+void iniciarServidor() {
+  servidor.on("/", []() { servidor.send(200, "application/json", estado()); });
+  servidor.on("/ajustar", []() {
+    if (servidor.hasArg("min"))   brilloMin  = constrain(servidor.arg("min").toFloat(), 0.0f, 0.3f);
+    if (servidor.hasArg("max"))   brilloMax  = constrain(servidor.arg("max").toFloat(), 0.05f, 1.0f);
+    if (servidor.hasArg("gamma")) gammaCurva = constrain(servidor.arg("gamma").toFloat(), 1.0f, 4.0f);
+    if (brilloMin > brilloMax) brilloMin = brilloMax;
+    guardarAjustes();
+    servidor.send(200, "application/json", estado());
+  });
+  servidor.on("/fijo", []() {
+    float d = servidor.hasArg("duty") ? servidor.arg("duty").toFloat() : -1.0f;
+    uint32_t s = servidor.hasArg("seg") ? (uint32_t)servidor.arg("seg").toInt() : 30;
+    if (s > 300) s = 300;
+    fijoDuty  = (d < 0.0f) ? -1.0f : constrain(d, 0.0f, 1.0f);
+    fijoHasta = millis() + s * 1000UL;
+    fijoRemoto = false;
+    servidor.send(200, "application/json", estado());
+  });
+  servidor.begin();
+  servidorListo = true;
+}
+
 // ---------- Auto-actualización desde ocre.mx ----------
 
 void revisarActualizacionSinVigilante();
 
 void revisarActualizacion() {
   disableLoopWDT();   // la consulta y la descarga pueden tardar más que el vigilante
+  pausarRemoto = true;
   revisarActualizacionSinVigilante();
+  pausarRemoto = false;
   enableLoopWDT();
 }
 
@@ -129,6 +231,82 @@ void revisarActualizacionSinVigilante() {
   t_httpUpdate_return r = httpUpdate.update(cliente, urlBin);
   if (r == HTTP_UPDATE_FAILED) {
     Serial.printf("[ACT] Falló: %s\n", httpUpdate.getLastErrorString().c_str());
+  }
+}
+
+// ---------- Control remoto: tarea de consulta ----------
+
+TaskHandle_t tareaRemota = nullptr;
+
+void aplicarLinea(const String &clave, const String &valor, bool &cambio, int32_t revNueva) {
+  if (revNueva == revRemota) return;  // ya aplicada; solo la prueba se atiende siempre
+  if (clave == "encendido")      { encendido = valor.toInt() != 0; cambio = true; }
+  else if (clave == "canales")   { uint8_t m = 0; for (uint8_t i = 0; i < N_CANALES && i < valor.length(); i++) if (valor[i] == '1') m |= 1 << i; mascara = m; cambio = true; }
+  else if (clave == "min")       { brilloMin  = constrain(valor.toFloat(), 0.0f, 0.3f); cambio = true; }
+  else if (clave == "max")       { brilloMax  = constrain(valor.toFloat(), 0.05f, 1.0f); cambio = true; }
+  else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
+  else if (clave == "durMin")    { durMin = constrain(valor.toInt(), 300, 30000); cambio = true; }
+  else if (clave == "durMax")    { durMax = constrain(valor.toInt(), 300, 30000); cambio = true; }
+}
+
+void consultarRemoto(NetworkClientSecure &cliente) {
+  HTTPClient http;
+  http.setTimeout(4000);
+  char url[220];
+  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s", URL_REMOTO, FW_VERSION,
+           (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
+           WiFi.localIP().toString().c_str());
+  if (!http.begin(cliente, url)) return;
+  int codigo = http.GET();
+  if (codigo != 200) { http.end(); return; }
+  String cuerpo = http.getString();
+  http.end();
+  if (cuerpo.indexOf("fin=1") < 0) return;  // respuesta incompleta: no aplicar nada
+
+  // Primero la revisión, para saber si hay que aplicar la configuración.
+  int p = cuerpo.indexOf("rev=");
+  if (p < 0) return;
+  int32_t revNueva = cuerpo.substring(p + 4).toInt();
+
+  bool cambio = false;
+  float pDuty = -1.0f; int pSeg = 0;
+  int inicio = 0;
+  while (inicio < (int)cuerpo.length()) {
+    int fin = cuerpo.indexOf('\n', inicio);
+    if (fin < 0) fin = cuerpo.length();
+    String linea = cuerpo.substring(inicio, fin);
+    inicio = fin + 1;
+    int igual = linea.indexOf('=');
+    if (igual <= 0) continue;
+    String clave = linea.substring(0, igual), valor = linea.substring(igual + 1);
+    if (clave == "pruebaDuty") pDuty = valor.toFloat();
+    else if (clave == "pruebaSeg") pSeg = valor.toInt();
+    else aplicarLinea(clave, valor, cambio, revNueva);
+  }
+  if (brilloMin > brilloMax) brilloMin = brilloMax;
+
+  // Prueba de brillo fijo pedida desde el panel
+  if (pSeg > 0 && pDuty >= 0.0f) {
+    fijoDuty = constrain(pDuty, 0.0f, 1.0f);
+    fijoHasta = millis() + (uint32_t)min(pSeg, 120) * 1000UL;
+    fijoRemoto = true;
+  } else if (fijoRemoto) {
+    fijoDuty = -1.0f; fijoRemoto = false;
+  }
+
+  if (revNueva != revRemota) {
+    revRemota = revNueva;
+    if (cambio) guardarAjustes();
+    Serial.printf("[REM] Configuración rev %ld aplicada\n", (long)revNueva);
+  }
+}
+
+void bucleRemoto(void *) {
+  NetworkClientSecure cliente;
+  cliente.useBuiltinCACertBundle();
+  for (;;) {
+    if (!pausarRemoto && WiFi.status() == WL_CONNECTED) consultarRemoto(cliente);
+    vTaskDelay(pdMS_TO_TICKS(CONSULTA_CADA_MS));
   }
 }
 
@@ -173,6 +351,8 @@ void atenderWifi() {
       ArduinoOTA.onStart([]() { apagarTodo(); });
       ArduinoOTA.begin();
       otaListo = true;
+      if (!servidorListo) iniciarServidor();
+      if (!tareaRemota) xTaskCreatePinnedToCore(bucleRemoto, "remoto", 12288, nullptr, 1, &tareaRemota, 0);
     }
   } else if (!ahora && conectado) {
     Serial.println("[WiFi] Desconectado, reintentando...");
@@ -197,12 +377,13 @@ void atenderWifi() {
 
 void setup() {
   Serial.begin(115200);
+  cargarAjustes();
 
   uint32_t ahora = millis();
   for (uint8_t i = 0; i < N_CANALES; i++) {
     ledcAttach(PINES[i], PWM_FREQ_HZ, PWM_BITS);
     canales[i].indice     = (i * 5) % N_TIEMPOS;
-    canales[i].duracionMs = TIEMPOS[canales[i].indice];
+    canales[i].duracionMs = duracionDe(canales[i].indice);
     canales[i].subiendo   = (i % 2 == 0);
     canales[i].inicioMs   = ahora;
     escribirBrillo(i, 0.0f);
@@ -222,7 +403,7 @@ void loop() {
     if (transcurrido >= c.duracionMs) {
       c.subiendo   = !c.subiendo;
       c.indice     = (c.indice + 1) % N_TIEMPOS;
-      c.duracionMs = TIEMPOS[c.indice];
+      c.duracionMs = duracionDe(c.indice);
       c.inicioMs   = ahora;
       transcurrido = 0;
     }
@@ -231,5 +412,7 @@ void loop() {
   }
 
   atenderWifi();
+  if (fijoDuty >= 0.0f && (int32_t)(millis() - fijoHasta) >= 0) { fijoDuty = -1.0f; fijoRemoto = false; }
+  if (servidorListo) servidor.handleClient();
   delay(10);
 }
