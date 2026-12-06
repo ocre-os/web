@@ -106,9 +106,12 @@ void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1
     b = 0.0f;                                      // canal deshabilitado
   } else if (fd >= 0.0f) {
     b = fd;                                        // modo de prueba
-  } else if (!encendido || nivel <= 0.0005f) {
+  } else if (!encendido) {
     b = 0.0f;
   } else {
+    // El fondo del desvanecido es el umbral, NUNCA cero: un instante en cero
+    // se ve como parpadeo al cambiar de bajada a subida.
+    if (nivel < 0.0f) nivel = 0.0f;
     b = brilloMin + (brilloMax - brilloMin) * powf(nivel, gammaCurva);
   }
   uint32_t duty = (uint32_t)(b * DUTY_MAX + 0.5f);
@@ -121,8 +124,22 @@ void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1
   }
 }
 
-void apagarTodo() {
-  for (uint8_t i = 0; i < N_CANALES; i++) escribirBrillo(i, 0.0f);
+void apagarTodo() {  // apagado real (actualizaciones), sin pasar por la curva
+  for (uint8_t i = 0; i < N_CANALES; i++) ledcWrite(PINES[i], INVERTIR ? DUTY_MAX : 0);
+  rgbLedWrite(PIN_LED_PLACA, 0, 0, 0);
+}
+
+// Señal de "actualizando": las series parpadean 0.5 s encendidas / 0.5 s apagadas
+// (a 30 % de brillo) mientras se descarga el firmware nuevo. Se llama desde el
+// aviso de avance de la descarga, porque el programa principal está detenido.
+const float BRILLO_SENAL = 0.30f;
+void senalActualizando(int, int) {
+  bool on = ((millis() / 500) % 2) == 0;
+  uint32_t duty = on ? (uint32_t)(BRILLO_SENAL * DUTY_MAX) : 0;
+  for (uint8_t i = 0; i < N_CANALES; i++) {
+    if (mascara & (1 << i)) ledcWrite(PINES[i], INVERTIR ? DUTY_MAX - duty : duty);
+  }
+  rgbLedWrite(PIN_LED_PLACA, on ? 40 : 0, on ? 22 : 0, on ? 7 : 0);
 }
 
 // ---------- Ajustes en vivo (solo red local) ----------
@@ -226,6 +243,7 @@ void revisarActualizacionSinVigilante() {
 
   Serial.println("[ACT] Descargando firmware nuevo...");
   apagarTodo();
+  httpUpdate.onProgress(senalActualizando);
   httpUpdate.rebootOnUpdate(true);
   String urlBin = String(URL_BASE) + "firmware.bin?v=" + String(remota);
   t_httpUpdate_return r = httpUpdate.update(cliente, urlBin);
@@ -349,6 +367,7 @@ void atenderWifi() {
     if (!otaListo) {
       ArduinoOTA.setHostname(OTA_NOMBRE);
       ArduinoOTA.onStart([]() { apagarTodo(); });
+      ArduinoOTA.onProgress([](unsigned int a, unsigned int b) { senalActualizando(a, b); });
       ArduinoOTA.begin();
       otaListo = true;
       if (!servidorListo) iniciarServidor();
