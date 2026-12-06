@@ -12,6 +12,10 @@
     5 Fijo         brillo estable
   "Irregular" usa la tabla de tiempos desordenados; si está apagado, el ritmo es parejo.
 
+  Sincronizar con la música (v14): un micrófono electret con amplificador
+  (BC327) en GPIO 4 escucha el cuarto; el efecto elegido sube de brillo con el
+  volumen, da un pulso en cada golpe y avanza más rápido con música intensa.
+
   Música (v12): 5 villancicos tradicionales (dominio público) en una bocina
   conectada a GPIO 11 con un transistor. Mientras suena, las luces siguen las
   notas: graves en la serie 1, medias en la 2 y agudas en la 3.
@@ -45,7 +49,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 13
+#define FW_VER 14
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -62,6 +66,7 @@ const uint8_t N_CANALES = 3;
 const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (serie 1, 2, 3)
 const uint8_t PIN_LED_PLACA = 48;             // LED RGB integrado
 const uint8_t PIN_BOCINA    = 11;             // base del 2N2222A (330 Ω)
+const uint8_t PIN_MIC       = 4;              // salida del amplificador del micrófono (ADC1)
 
 const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido)
 const uint8_t  PWM_BITS    = 14;    // 0..16383: pasos de 0.006 % para graduar fino el umbral
@@ -93,6 +98,9 @@ volatile int8_t   pedirCancion  = -1;    // orden "tocarN"
 volatile bool     pedirParar    = false; // orden "parar"
 volatile uint8_t  volumen       = 60;    // 0..100
 volatile int8_t   tono          = 0;     // semitonos (-12..+12) para todas las canciones
+volatile bool     sincro        = false; // efecto sigue la música del micrófono
+volatile uint8_t  sensibilidad  = 60;    // 0..100
+volatile uint16_t medirSeg      = 0;     // >0: reportar nivel seguido (medidor del panel)
 volatile int8_t   cancionSonando = -1;   // para el reporte al panel
 volatile uint16_t cancionResta   = 0;    // s que faltan
 
@@ -249,6 +257,34 @@ void senalActualizando(int, int) {
   rgbLedWrite(PIN_LED_PLACA, on ? 40 : 0, on ? 22 : 0, on ? 7 : 0);
 }
 
+// ---------- Escucha (micrófono) ----------
+// Una tarea lee el micrófono cada milisegundo y calcula: energía corta (~50 ms),
+// energía larga (~1.5 s), un pico que decae despacio y un contador de golpes.
+volatile float    micCorta = 0, micLarga = 0, micPico = 0;
+volatile uint32_t micGolpes = 0;
+TaskHandle_t tareaMic = nullptr;
+
+float umbralRuido() { return 5.0f + (100 - sensibilidad) * 2.0f; }  // en cuentas del ADC
+
+void bucleMic(void *) {
+  float dc = 2000.0f;
+  uint32_t ultimoGolpe = 0;
+  for (;;) {
+    int suma = 0;
+    for (uint8_t k = 0; k < 4; k++) suma += analogRead(PIN_MIC);
+    float x = suma / 4.0f;
+    dc += (x - dc) * 0.002f;                 // nivel medio (~0.5 s)
+    float v = fabsf(x - dc);
+    float c = micCorta + (v - micCorta) * 0.02f;    // ~50 ms
+    float l = micLarga + (v - micLarga) * 0.0007f;  // ~1.5 s
+    micCorta = c; micLarga = l;
+    float pk = micPico * 0.99995f; if (c > pk) pk = c; micPico = pk;  // decae en ~20 s
+    uint32_t t = millis();
+    if (c > l * 1.5f && c > umbralRuido() && t - ultimoGolpe > 180) { ultimoGolpe = t; micGolpes++; }
+    vTaskDelay(1);
+  }
+}
+
 // ---------- Motor de efectos ----------
 
 Canal canales[N_CANALES];
@@ -333,14 +369,39 @@ float nivelDestellos(Canal &c, uint32_t ahora) {
   return BASE_DESTELLOS;
 }
 
+// Reloj del efecto: con «Sincronizar» avanza más rápido cuando la música es intensa.
+uint32_t relojEfecto = 0;
+float    pulsoGolpe = 0.0f;
+uint32_t golpesVistos = 0;
+uint32_t ultimoSonido = 0;
+
 void avanzarEfectos() {
-  uint32_t ahora = millis();
-  uint32_t dt = ahora - ultimoMs;
-  ultimoMs = ahora;
+  uint32_t ahoraReal = millis();
+  uint32_t dt = ahoraReal - ultimoMs;
+  ultimoMs = ahoraReal;
+  if (dt > 200) dt = 200;
+
+  // ---- música del micrófono ----
+  float fuerza = 0.0f;      // 0..1
+  bool  musica = false;
+  if (sincro) {
+    float c = micCorta, u = umbralRuido();
+    if (c > u) ultimoSonido = ahoraReal;
+    musica = (ahoraReal - ultimoSonido) < 1500;            // sigue activo 1.5 s tras el último sonido
+    float tope = max((float)micPico, u * 2.0f);
+    fuerza = constrain((c - u) / (tope - u), 0.0f, 1.0f);
+    uint32_t g = micGolpes;
+    if (g != golpesVistos) { golpesVistos = g; if (musica) pulsoGolpe = 1.0f; }
+  }
+  pulsoGolpe *= expf(-(float)dt / 160.0f);
+  float multiplo = musica ? 1.0f + 1.5f * fuerza : 1.0f;
+  relojEfecto += (uint32_t)(dt * multiplo + 0.5f);
+  uint32_t ahora = relojEfecto;
+
   if (efecto != efectoActivo) iniciarEfecto(ahora);
 
   if (efectoActivo == EF_OLA || efectoActivo == EF_LATIDO) {
-    faseGlobal += (float)dt / cicloMs;
+    faseGlobal += (float)dt * multiplo / cicloMs;
     if (faseGlobal >= 1.0f) {
       faseGlobal -= floorf(faseGlobal);
       cicloMs = (efectoActivo == EF_LATIDO) ? max<uint16_t>(tramo(indiceGlobal) / 2, 400)
@@ -358,6 +419,8 @@ void avanzarEfectos() {
       case EF_LATIDO:    n = leerTabla(LATIDO, 32, faseGlobal - i * 0.06f); break;
       default:           n = 1.0f;  // fijo
     }
+    if (musica) n = n * (0.35f + 0.65f * fuerza);          // el volumen manda el brillo
+    n += pulsoGolpe * (1.0f - n) * 0.85f;                   // destello en cada golpe
     escribirBrillo(i, n);
   }
 }
@@ -457,6 +520,8 @@ void cargarAjustes() {
   ordenHecha = p.getInt("orden", 0);
   volumen    = p.getUChar("vol", 60);
   tono       = p.getChar("tono", 0);
+  sincro     = p.getBool("sincro", false);
+  sensibilidad = p.getUChar("sens", 60);
   // Tras actualizar el firmware, volver a aplicar toda la configuración del panel
   // (la v11 no tomó el efecto porque la revisión ya estaba guardada por la v10).
   if (p.getInt("fw", 0) != FW_VERSION) revRemota = 0;
@@ -470,7 +535,7 @@ void guardarAjustes() {
   p.putBool("enc", encendido); p.putUChar("masc", mascara);
   p.putUChar("ef", efecto); p.putBool("irr", irregular); p.putUShort("per", periodo);
   p.putInt("rev", revRemota);
-  p.putUChar("vol", volumen); p.putChar("tono", tono); p.putInt("fw", FW_VERSION);
+  p.putUChar("vol", volumen); p.putChar("tono", tono); p.putBool("sincro", sincro); p.putUChar("sens", sensibilidad); p.putInt("fw", FW_VERSION);
   p.end();
 }
 
@@ -570,6 +635,8 @@ void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
   else if (clave == "volumen")   { volumen = constrain(valor.toInt(), 0, 100); cambio = true; }
   else if (clave == "tono")      { tono = constrain(valor.toInt(), -12, 12); cambio = true; }
+  else if (clave == "sincro")    { sincro = valor.toInt() != 0; cambio = true; }
+  else if (clave == "sens")      { sensibilidad = constrain(valor.toInt(), 0, 100); cambio = true; }
 }
 
 // Devuelve true si el servidor contestó bien.
@@ -577,10 +644,14 @@ uint32_t ultimaDuracionMs = 0;   // cuánto tardó la última consulta
 bool ultimaConCambio = false;
 bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
   char url[240];
-  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s&cancion=%d&resta=%u&espera=1", URL_REMOTO, FW_VERSION,
+  char url2[300];
+  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s&cancion=%d&resta=%u", URL_REMOTO, FW_VERSION,
            (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
            WiFi.localIP().toString().c_str(), cancionSonando, cancionResta);
-  if (!http.begin(cliente, url)) return false;
+  // Medidor activo: consultas cortas y seguidas con el nivel del micrófono; si no, espera abierta.
+  snprintf(url2, sizeof url2, "%s&nivel=%d&pico=%d&golpes=%lu&umbral=%d%s", url, (int)micCorta, (int)micPico,
+           (unsigned long)micGolpes, (int)umbralRuido(), medirSeg > 0 ? "" : "&espera=1");
+  if (!http.begin(cliente, url2)) return false;
   uint32_t t0 = millis();
   int codigo = http.GET();
   ultimaDuracionMs = millis() - t0;
@@ -620,6 +691,7 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
         Serial.printf("[REM] Orden %ld: %s\n", (long)id, tipo.c_str());
       }
     }
+    else if (clave == "medir") medirSeg = constrain(valor.toInt(), 0, 600);
     else if (clave == "pruebaDuty") pDuty = valor.toFloat();
     else if (clave == "pruebaSeg") pSeg = valor.toInt();
     else if (aplicar) aplicarLinea(clave, valor, cambio);
@@ -655,6 +727,7 @@ void bucleRemoto(void *) {
     if (!consultarRemoto(http, cliente)) vTaskDelay(pdMS_TO_TICKS(3000));  // error: reintento en 3 s
     // Si el servidor contestó rápido sin cambios, no está reteniendo la consulta:
     // esperar 5 s para no saturarlo. Con espera abierta, volver a preguntar al instante.
+    else if (medirSeg > 0) vTaskDelay(pdMS_TO_TICKS(350));   // medidor del panel abierto
     else if (!ultimaConCambio && ultimaDuracionMs < 2000) vTaskDelay(pdMS_TO_TICKS(5000));
     else vTaskDelay(pdMS_TO_TICKS(50));
   }
@@ -737,7 +810,11 @@ void setup() {
   ledcAttach(PIN_BOCINA, 2000, 10);
   ledcWrite(PIN_BOCINA, 0);
   ultimoMs = millis();
-  iniciarEfecto(ultimoMs);
+  relojEfecto = ultimoMs;
+  iniciarEfecto(relojEfecto);
+  analogReadResolution(12);
+  analogSetPinAttenuation(PIN_MIC, ADC_11db);
+  xTaskCreatePinnedToCore(bucleMic, "mic", 3072, nullptr, 2, &tareaMic, 1);
   Serial.printf("Series navidad v%d: efecto %d en %d canales\n", FW_VERSION, efecto, N_CANALES);
 
   iniciarWifi();
