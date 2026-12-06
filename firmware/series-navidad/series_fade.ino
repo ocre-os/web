@@ -44,7 +44,7 @@ const uint32_t PRIMERA_REVISION_MS = 20000;              // 20 s tras conectar
 // ---------- Configuración ----------
 
 const uint8_t N_CANALES = 3;                 // 1 canal por serie
-const uint8_t PINES[N_CANALES] = {1, 2, 4};  // salidas a los optos
+const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (canal 1, 2, 3)
 const uint8_t PIN_LED_PLACA = 48;            // LED RGB integrado
 
 const uint32_t PWM_FREQ_HZ = 2400;  // múltiplo exacto de 120 Hz: sin batido con la red
