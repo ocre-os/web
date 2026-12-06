@@ -1,6 +1,6 @@
 ---
 # Generado por scripts/publicar.sh — no editar a mano.
-# Entorno: produccion · commit de origen en main: f085f06ddd8b03727dddaad74329b069840607d7
+# Entorno: produccion · commit de origen en main: 5c40ab8a9904dc751c215c9c33a6d10f1df93494
 deployment:
   tasks:
     - /bin/bash despliegue/sincronizar.sh /home/ocre/public_html produccion
