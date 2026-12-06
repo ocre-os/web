@@ -16,6 +16,9 @@
   (BC327) en GPIO 4 escucha el cuarto; el efecto elegido sube de brillo con el
   volumen, da un pulso en cada golpe y avanza más rápido con música intensa.
 
+  MIDI (v19): el panel convierte un MIDI en una melodía de una voz (formato MEL1:
+  nota + duración en ms) y la sube; la placa la descarga y la toca como las demás.
+
   MP3 (v18): el panel sube MP3 al hosting y la placa los reproduce por streaming
   en la misma bocina (delta-sigma por I2S en GPIO 11), con ecualizador de graves
   y agudos; las luces siguen graves (serie 1), medios (2) y agudos (3).
@@ -57,7 +60,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 18
+#define FW_VER 19
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -799,6 +802,37 @@ volatile bool  pedirMp3 = false, pararMp3 = false, mp3Sonando = false;
 volatile uint8_t mp3Avance = 0;          // % reproducido (para el panel)
 char mp3Id[40] = "";
 
+// Melodía externa (MIDI convertido): "MEL1" + cuántas (uint16) + [nota uint8, ms uint16]...
+const int8_t  CANCION_EXTERNA = 100;
+const uint32_t MEL_MAX = 24000;           // bytes (~8000 notas)
+volatile bool pedirMidi = false, midiListo = false;
+char midiId[40] = "";
+uint8_t *melNueva = nullptr; uint16_t melNuevaCuantas = 0;   // descargada, esperando
+uint8_t *melRaw = nullptr;   uint16_t melCuantas = 0;        // la que suena
+
+bool descargarMelodia() {
+  NetworkClientSecure cli; cli.useBuiltinCACertBundle();
+  HTTPClient h; h.setTimeout(8000);
+  String url = String(URL_AUDIO) + midiId;
+  if (!h.begin(cli, url) || h.GET() != 200) { h.end(); return false; }
+  int tam = h.getSize();
+  if (tam < 6 || (uint32_t)tam > MEL_MAX) { h.end(); return false; }
+  uint8_t *b = (uint8_t *)malloc(tam);
+  if (!b) { h.end(); return false; }
+  NetworkClient *f = h.getStreamPtr();
+  int n = 0; uint32_t t0 = millis();
+  while (n < tam && millis() - t0 < 10000) {
+    int k = f->read(b + n, tam - n);
+    if (k > 0) n += k; else delay(5);
+  }
+  h.end();
+  uint16_t cuantas = b[4] | (b[5] << 8);
+  if (n != tam || memcmp(b, "MEL1", 4) != 0 || 6 + cuantas * 3 > tam || cuantas == 0) { free(b); return false; }
+  if (melNueva) free(melNueva);
+  melNueva = b; melNuevaCuantas = cuantas;
+  return true;
+}
+
 void bocinaComoTono();                   // definida en el motor de música
 
 void tareaAudio(void *) {
@@ -814,6 +848,11 @@ void tareaAudio(void *) {
     for (uint8_t i = 0; i < N_CANALES; i++) mp3Banda[i] = 0;
   };
   for (;;) {
+    if (pedirMidi) {
+      pedirMidi = false;
+      if (descargarMelodia()) { midiListo = true; Serial.printf("[MIDI] %s: %u notas\n", midiId, melNuevaCuantas); }
+      else Serial.println("[MIDI] No se pudo descargar");
+    }
     if (pedirMp3) {
       pedirMp3 = false; pararMp3 = false;
       liberar();
@@ -858,40 +897,48 @@ void silencio() { if (!mp3Sonando) ledcWrite(PIN_BOCINA, 0); }
 // Devuelve la bocina al modo de tonos (LEDC) cuando termina un MP3.
 void bocinaComoTono() { ledcAttach(PIN_BOCINA, 2000, 10); ledcWrite(PIN_BOCINA, 0); }
 
+// Acceso a las notas: canción interna o melodía externa (MIDI).
+uint16_t cuantasNotas() { return cancion == CANCION_EXTERNA ? melCuantas : CANCIONES[cancion].cuantas; }
+uint8_t  notaN(uint16_t i) { return cancion == CANCION_EXTERNA ? melRaw[6 + i * 3] : CANCIONES[cancion].notas[i].n; }
+uint32_t notaMs(uint16_t i) {
+  if (cancion == CANCION_EXTERNA) return melRaw[7 + i * 3] | (melRaw[8 + i * 3] << 8);
+  return (uint32_t)CANCIONES[cancion].notas[i].d * CANCIONES[cancion].msDieciseisavo;
+}
+
 void tocarNota(uint8_t n) {
   if (n == 0 || volumen == 0) { silencio(); return; }
-  float f = 440.0f * powf(2.0f, (n + CANCIONES[cancion].transponer + tono - 69) / 12.0f);
+  int8_t tr = cancion == CANCION_EXTERNA ? 0 : CANCIONES[cancion].transponer;
+  float f = 440.0f * powf(2.0f, (n + tr + tono - 69) / 12.0f);
   ledcChangeFrequency(PIN_BOCINA, (uint32_t)(f + 0.5f), 10);
   ledcWrite(PIN_BOCINA, (uint32_t)(volumen * 5.12f));  // 100 % = 50 % de ciclo (lo más fuerte)
 }
 
 void empezarNota(uint32_t ahora) {
-  const Cancion &c = CANCIONES[cancion];
-  const Nota &nt = c.notas[notaIdx];
+  uint8_t n = notaN(notaIdx);
   notaInicio = ahora;
-  notaDur = (uint32_t)nt.d * c.msDieciseisavo;
+  notaDur = notaMs(notaIdx);
   notaSonando = true;
-  tocarNota(nt.n);
-  if (nt.n) {  // luces: graves -> serie 1, medias -> 2, agudas -> 3
-    uint8_t ch = (uint8_t)(((uint16_t)(nt.n - notaMin) * N_CANALES) / (notaMax - notaMin + 1));
+  tocarNota(n);
+  if (n) {  // luces: graves -> serie 1, medias -> 2, agudas -> 3
+    uint8_t ch = (uint8_t)(((uint16_t)(n - notaMin) * N_CANALES) / (notaMax - notaMin + 1));
     if (ch >= N_CANALES) ch = N_CANALES - 1;
     envolvente[ch] = 1.0f;
   }
   // tiempo restante (para el panel)
   uint32_t resta = 0;
-  for (uint16_t i = notaIdx; i < c.cuantas; i++) resta += (uint32_t)c.notas[i].d * c.msDieciseisavo;
+  for (uint16_t i = notaIdx, k = cuantasNotas(); i < k; i++) resta += notaMs(i);
   cancionResta = resta / 1000;
 }
 
 void iniciarCancion(int8_t n) {
   cancion = n;
-  const Cancion &c = CANCIONES[n];
   notaMin = 127; notaMax = 0;
-  for (uint16_t i = 0; i < c.cuantas; i++) if (c.notas[i].n) { notaMin = min(notaMin, c.notas[i].n); notaMax = max(notaMax, c.notas[i].n); }
+  for (uint16_t i = 0, k = cuantasNotas(); i < k; i++) { uint8_t x = notaN(i); if (x) { notaMin = min(notaMin, x); notaMax = max(notaMax, x); } }
+  if (notaMax < notaMin) { notaMin = 60; notaMax = 72; }
   for (uint8_t i = 0; i < N_CANALES; i++) envolvente[i] = 0.0f;
   notaIdx = 0;
   cancionSonando = n;
-  Serial.printf("[MUS] %s\n", c.nombre);
+  Serial.printf("[MUS] %s\n", n == CANCION_EXTERNA ? midiId : CANCIONES[n].nombre);
   empezarNota(millis());
 }
 
@@ -922,6 +969,15 @@ bool avanzarMusica() {
     for (uint8_t i = 0; i < N_CANALES; i++) { suave[i] += (mp3Banda[i] - suave[i]) * 0.35f; escribirBrillo(i, suave[i]); }
     return true;
   }
+  if (midiListo && mp3Sonando) { pararMp3 = true; return true; }
+  if (midiListo) {
+    midiListo = false;
+    if (cancion >= 0) terminarCancion();
+    enSecuencia = false; siguientePendiente = -1;
+    if (melRaw) free(melRaw);
+    melRaw = melNueva; melCuantas = melNuevaCuantas; melNueva = nullptr;
+    iniciarCancion(CANCION_EXTERNA);
+  }
   if (pedirCancion >= 0) { int8_t n = pedirCancion; pedirCancion = -1; enSecuencia = false; siguientePendiente = -1; iniciarCancion(n); }
   if (pedirSecuencia) {
     pedirSecuencia = false;
@@ -945,11 +1001,12 @@ bool avanzarMusica() {
 
   uint32_t ahora = millis();
   uint32_t t = ahora - notaInicio;
-  // articulación: la nota suena el 88 % de su duración, luego un respiro
-  if (notaSonando && t >= notaDur * 88 / 100) { silencio(); notaSonando = false; }
+  // articulación: un respiro al final de cada nota (88 % en las internas; 20 ms en MIDI)
+  uint32_t corte = cancion == CANCION_EXTERNA ? (notaDur > 60 ? notaDur - 20 : notaDur * 2 / 3) : notaDur * 88 / 100;
+  if (notaSonando && t >= corte) { silencio(); notaSonando = false; }
   if (t >= notaDur) {
     notaIdx++;
-    if (notaIdx >= CANCIONES[cancion].cuantas) {
+    if (notaIdx >= cuantasNotas()) {
       int8_t actual = cancion;
       terminarCancion();
       if (enSecuencia) {
@@ -1121,6 +1178,7 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
            WiFi.localIP().toString().c_str(), cancionSonando, cancionResta);
   if (enSecuencia) strncat(url, "&sec=1", sizeof url - strlen(url) - 1);
   if (mp3Sonando) { char m[48]; snprintf(m, sizeof m, "&mp3=%s&avance=%u", mp3Id, mp3Avance); strncat(url, m, sizeof url - strlen(url) - 1); }
+  else if (cancionSonando == CANCION_EXTERNA) { char m[48]; snprintf(m, sizeof m, "&midi=%s", midiId); strncat(url, m, sizeof url - strlen(url) - 1); }
   // Medidor activo: consultas cortas y seguidas con el nivel del micrófono; si no, espera abierta.
   snprintf(url2, sizeof url2, "%s&nivel=%d&pico=%d&golpes=%lu&umbral=%d&piso=%d%s", url, (int)(micCorta * 10), (int)(micPico * 10),
            (unsigned long)micGolpes, (int)(umbralRuido() * 10), (int)(micPiso * 10), medirSeg > 0 ? "" : "&espera=1");
@@ -1160,6 +1218,10 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
         if (tipo == "reiniciar") pedirReinicio = true;
         else if (tipo == "actualizar") pedirRevision = true;
         else if (tipo == "parar") pedirParar = true;
+        else if (tipo.startsWith("midi") && tipo.length() > 4 && tipo.length() < 36) {
+          strncpy(midiId, tipo.c_str() + 4, sizeof midiId - 1); midiId[sizeof midiId - 1] = 0;
+          pedirMidi = true;
+        }
         else if (tipo.startsWith("mp3") && tipo.length() > 3 && tipo.length() < 36) {
           strncpy(mp3Id, tipo.c_str() + 3, sizeof mp3Id - 1); mp3Id[sizeof mp3Id - 1] = 0;
           if (cancion >= 0) pedirParar = true;   // detiene la melodía
