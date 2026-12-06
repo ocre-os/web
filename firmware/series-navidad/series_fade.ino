@@ -12,6 +12,10 @@
     5 Fijo         brillo estable
   "Irregular" usa la tabla de tiempos desordenados; si está apagado, el ritmo es parejo.
 
+  Música (v12): 5 villancicos tradicionales (dominio público) en una bocina
+  conectada a GPIO 11 con un transistor. Mientras suena, las luces siguen las
+  notas: graves en la serie 1, medias en la 2 y agudas en la 3.
+
   - Brillo: curva con umbral (nunca baja a cero en un desvanecido) y gamma.
   - Control remoto: panel en apps.ocre.mx/series-navidad/ con "espera abierta":
     la placa deja una consulta abierta y el servidor contesta al instante cuando
@@ -41,7 +45,7 @@
 // ---------- Versión y actualización ----------
 
 #ifndef FW_VER
-#define FW_VER 11
+#define FW_VER 12
 #endif
 const int      FW_VERSION      = FW_VER;
 const char*    URL_BASE        = "https://ocre.mx/firmware/series-navidad/";
@@ -57,6 +61,7 @@ const char* URL_REMOTO = "https://apps.ocre.mx/series-navidad/api/dispositivo.ph
 const uint8_t N_CANALES = 3;
 const uint8_t PINES[N_CANALES] = {8, 9, 10};  // salidas a los optos (serie 1, 2, 3)
 const uint8_t PIN_LED_PLACA = 48;             // LED RGB integrado
+const uint8_t PIN_BOCINA    = 11;             // base del 2N2222A (330 Ω)
 
 const uint32_t PWM_FREQ_HZ = 1200;  // múltiplo de 120 Hz (sin batido)
 const uint8_t  PWM_BITS    = 12;    // 0..4095
@@ -84,6 +89,11 @@ volatile bool     pausarRemoto = false;
 volatile int32_t  ordenHecha   = 0;      // última orden del panel ya ejecutada
 volatile bool     pedirRevision = false; // orden "buscar actualización"
 volatile bool     pedirReinicio = false; // orden "reiniciar"
+volatile int8_t   pedirCancion  = -1;    // orden "tocarN"
+volatile bool     pedirParar    = false; // orden "parar"
+volatile uint8_t  volumen       = 60;    // 0..100
+volatile int8_t   cancionSonando = -1;   // para el reporte al panel
+volatile uint16_t cancionResta   = 0;    // s que faltan
 
 // Prueba de brillo fijo (calibración)
 volatile float    fijoDuty   = -1.0f;  // <0 = desactivada
@@ -128,6 +138,50 @@ const uint8_t VELA[32] = {
   181, 159, 190, 223, 146, 149, 88, 186, 214, 147, 204, 167, 144, 151, 195, 193,
   148, 170, 151, 98, 147, 212, 155, 168, 220, 220, 214, 103, 214, 190, 146, 168
 };
+
+// ---------- Canciones (melodías tradicionales, dominio público) ----------
+// Cada nota: número MIDI (0 = silencio) y duración en dieciseisavos.
+struct Nota { uint8_t n; uint8_t d; };
+struct Cancion { const char* nombre; const Nota* notas; uint16_t cuantas; uint16_t msDieciseisavo; int8_t transponer; };
+
+const Nota JINGLE[] = {
+  {76,4},{76,4},{76,8},{76,4},{76,4},{76,8},{76,4},{79,4},{72,6},{74,2},{76,16},
+  {77,4},{77,4},{77,6},{77,2},{77,4},{76,4},{76,4},{76,2},{76,2},{76,4},{74,4},{74,4},{76,4},{74,8},{79,8},
+  {76,4},{76,4},{76,8},{76,4},{76,4},{76,8},{76,4},{79,4},{72,6},{74,2},{76,16},
+  {77,4},{77,4},{77,6},{77,2},{77,4},{76,4},{76,4},{76,2},{76,2},{79,4},{79,4},{77,4},{74,4},{72,16}
+};
+const Nota WISH[] = {
+  {67,4},{72,4},{72,2},{74,2},{72,2},{71,2},{69,4},{69,4},{69,4},{74,4},{74,2},{76,2},{74,2},{72,2},{71,4},{67,4},{67,4},
+  {76,4},{76,2},{77,2},{76,2},{74,2},{72,4},{69,4},{67,2},{67,2},{69,4},{74,4},{71,4},{72,8},
+  {67,4},{72,4},{72,4},{72,4},{71,8},{71,4},{72,4},{71,4},{69,4},{67,8},{74,4},{76,4},{74,4},{72,4},{79,4},{67,4},{67,2},{67,2},
+  {69,4},{74,4},{71,4},{72,12}
+};
+const Nota NOCHE[] = {
+  {67,6},{69,2},{67,4},{64,12},{67,6},{69,2},{67,4},{64,12},{74,8},{74,4},{71,12},{72,8},{72,4},{67,12},
+  {69,8},{69,4},{72,6},{71,2},{69,4},{67,6},{69,2},{67,4},{64,12},{69,8},{69,4},{72,6},{71,2},{69,4},{67,6},{69,2},{67,4},{64,12},
+  {74,8},{74,4},{77,6},{74,2},{71,4},{72,12},{76,12},{72,6},{67,2},{64,4},{67,6},{65,2},{62,4},{60,24}
+};
+const Nota DECK[] = {
+  {79,6},{77,2},{76,4},{74,4},{72,4},{74,4},{76,4},{72,4},{74,2},{76,2},{77,2},{74,2},{76,6},{74,2},{72,4},{71,4},{72,8},
+  {79,6},{77,2},{76,4},{74,4},{72,4},{74,4},{76,4},{72,4},{74,2},{76,2},{77,2},{74,2},{76,6},{74,2},{72,4},{71,4},{72,8},
+  {74,6},{76,2},{77,4},{74,4},{76,6},{77,2},{79,4},{74,4},{76,2},{78,2},{79,4},{81,2},{83,2},{84,4},{83,4},{81,4},{79,8},
+  {79,6},{77,2},{76,4},{74,4},{72,4},{74,4},{76,4},{72,4},{81,2},{81,2},{81,2},{81,2},{79,6},{77,2},{76,4},{74,4},{72,8}
+};
+const Nota JOY[] = {
+  {84,4},{83,3},{81,1},{79,6},{77,2},{76,4},{74,4},{72,6},{79,2},{81,6},{81,2},{83,6},{83,2},{84,6},
+  {84,2},{84,2},{83,2},{81,2},{79,2},{79,3},{77,1},{76,2},{84,2},{84,2},{83,2},{81,2},{79,2},{79,3},{77,1},{76,2},
+  {76,2},{76,2},{76,2},{76,2},{76,1},{77,1},{79,6},{77,1},{76,1},{74,2},{74,2},{74,2},{74,1},{76,1},{77,6},{76,1},{74,1},
+  {72,2},{84,4},{81,2},{79,3},{77,1},{76,2},{77,2},{76,4},{74,4},{72,8}
+};
+#define N_DE(x) (sizeof(x) / sizeof(x[0]))
+const Cancion CANCIONES[] = {
+  {"Jingle Bells",          JINGLE, N_DE(JINGLE), 100, 0},
+  {"We Wish You a Merry Christmas", WISH, N_DE(WISH), 105, 0},
+  {"Noche de paz",          NOCHE,  N_DE(NOCHE),  115, 12},
+  {"Deck the Halls",        DECK,   N_DE(DECK),   95,  0},
+  {"Joy to the World",      JOY,    N_DE(JOY),    115, 0},
+};
+const uint8_t N_CANCIONES = N_DE(CANCIONES);
 
 // Lee una tabla cíclica con interpolación lineal; f es la fase (se toma su parte fraccionaria).
 float leerTabla(const uint8_t* t, uint8_t n, float f) {
@@ -178,6 +232,7 @@ void escribirBrillo(uint8_t i, float nivel) {  // nivel 0..1
 }
 
 void apagarTodo() {  // apagado real (actualizaciones), sin pasar por la curva
+  ledcWrite(PIN_BOCINA, 0);
   for (uint8_t i = 0; i < N_CANALES; i++) ledcWrite(PINES[i], INVERTIR ? DUTY_MAX : 0);
   rgbLedWrite(PIN_LED_PLACA, 0, 0, 0);
 }
@@ -306,6 +361,85 @@ void avanzarEfectos() {
   }
 }
 
+// ---------- Motor de música ----------
+
+int8_t   cancion = -1;      // canción que suena (-1 = ninguna)
+uint16_t notaIdx = 0;
+uint32_t notaInicio = 0, notaDur = 0;
+bool     notaSonando = false;
+uint8_t  notaMin = 127, notaMax = 0;
+float    envolvente[N_CANALES] = {0, 0, 0};
+
+void silencio() { ledcWrite(PIN_BOCINA, 0); }
+
+void tocarNota(uint8_t n) {
+  if (n == 0 || volumen == 0) { silencio(); return; }
+  float f = 440.0f * powf(2.0f, (n + CANCIONES[cancion].transponer - 69) / 12.0f);
+  ledcChangeFrequency(PIN_BOCINA, (uint32_t)(f + 0.5f), 10);
+  ledcWrite(PIN_BOCINA, (uint32_t)(volumen * 5.12f));  // 100 % = 50 % de ciclo (lo más fuerte)
+}
+
+void empezarNota(uint32_t ahora) {
+  const Cancion &c = CANCIONES[cancion];
+  const Nota &nt = c.notas[notaIdx];
+  notaInicio = ahora;
+  notaDur = (uint32_t)nt.d * c.msDieciseisavo;
+  notaSonando = true;
+  tocarNota(nt.n);
+  if (nt.n) {  // luces: graves -> serie 1, medias -> 2, agudas -> 3
+    uint8_t ch = (uint8_t)(((uint16_t)(nt.n - notaMin) * N_CANALES) / (notaMax - notaMin + 1));
+    if (ch >= N_CANALES) ch = N_CANALES - 1;
+    envolvente[ch] = 1.0f;
+  }
+  // tiempo restante (para el panel)
+  uint32_t resta = 0;
+  for (uint16_t i = notaIdx; i < c.cuantas; i++) resta += (uint32_t)c.notas[i].d * c.msDieciseisavo;
+  cancionResta = resta / 1000;
+}
+
+void iniciarCancion(int8_t n) {
+  cancion = n;
+  const Cancion &c = CANCIONES[n];
+  notaMin = 127; notaMax = 0;
+  for (uint16_t i = 0; i < c.cuantas; i++) if (c.notas[i].n) { notaMin = min(notaMin, c.notas[i].n); notaMax = max(notaMax, c.notas[i].n); }
+  for (uint8_t i = 0; i < N_CANALES; i++) envolvente[i] = 0.0f;
+  notaIdx = 0;
+  cancionSonando = n;
+  Serial.printf("[MUS] %s\n", c.nombre);
+  empezarNota(millis());
+}
+
+void terminarCancion() {
+  silencio();
+  cancion = -1;
+  cancionSonando = -1;
+  cancionResta = 0;
+  efectoActivo = 255;  // reiniciar el efecto al volver
+}
+
+// Devuelve true mientras suena una canción (los efectos quedan en pausa).
+bool avanzarMusica() {
+  if (pedirParar) { pedirParar = false; pedirCancion = -1; if (cancion >= 0) terminarCancion(); }
+  if (pedirCancion >= 0) { int8_t n = pedirCancion; pedirCancion = -1; iniciarCancion(n); }
+  if (cancion < 0) return false;
+
+  uint32_t ahora = millis();
+  uint32_t t = ahora - notaInicio;
+  // articulación: la nota suena el 88 % de su duración, luego un respiro
+  if (notaSonando && t >= notaDur * 88 / 100) { silencio(); notaSonando = false; }
+  if (t >= notaDur) {
+    notaIdx++;
+    if (notaIdx >= CANCIONES[cancion].cuantas) { terminarCancion(); return false; }
+    empezarNota(ahora);
+  }
+  static uint32_t ultimo = 0;
+  uint32_t dt = ahora - ultimo; ultimo = ahora;
+  if (dt > 100) dt = 100;
+  float k = expf(-(float)dt / 280.0f);
+  for (uint8_t i = 0; i < N_CANALES; i++) { envolvente[i] *= k; escribirBrillo(i, envolvente[i]); }
+  return true;
+}
+
 // ---------- Ajustes guardados ----------
 
 void cargarAjustes() {
@@ -320,6 +454,10 @@ void cargarAjustes() {
   periodo    = p.getUShort("per", 3500);
   revRemota  = p.getInt("rev", 0);
   ordenHecha = p.getInt("orden", 0);
+  volumen    = p.getUChar("vol", 60);
+  // Tras actualizar el firmware, volver a aplicar toda la configuración del panel
+  // (la v11 no tomó el efecto porque la revisión ya estaba guardada por la v10).
+  if (p.getInt("fw", 0) != FW_VERSION) revRemota = 0;
   p.end();
   if (efecto >= N_EFECTOS) efecto = EF_RESPIRA;
 }
@@ -330,6 +468,7 @@ void guardarAjustes() {
   p.putBool("enc", encendido); p.putUChar("masc", mascara);
   p.putUChar("ef", efecto); p.putBool("irr", irregular); p.putUShort("per", periodo);
   p.putInt("rev", revRemota);
+  p.putUChar("vol", volumen); p.putInt("fw", FW_VERSION);
   p.end();
 }
 
@@ -427,6 +566,7 @@ void aplicarLinea(const String &clave, const String &valor, bool &cambio) {
   else if (clave == "min")       { brilloMin  = constrain(valor.toFloat(), 0.0f, 0.3f); cambio = true; }
   else if (clave == "max")       { brilloMax  = constrain(valor.toFloat(), 0.05f, 1.0f); cambio = true; }
   else if (clave == "gamma")     { gammaCurva = constrain(valor.toFloat(), 1.0f, 4.0f); cambio = true; }
+  else if (clave == "volumen")   { volumen = constrain(valor.toInt(), 0, 100); cambio = true; }
 }
 
 // Devuelve true si el servidor contestó bien.
@@ -434,9 +574,9 @@ uint32_t ultimaDuracionMs = 0;   // cuánto tardó la última consulta
 bool ultimaConCambio = false;
 bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
   char url[240];
-  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s&espera=1", URL_REMOTO, FW_VERSION,
+  snprintf(url, sizeof url, "%s?v=%d&rev=%ld&rssi=%d&up=%lu&ip=%s&cancion=%d&resta=%u&espera=1", URL_REMOTO, FW_VERSION,
            (long)revRemota, WiFi.RSSI(), (unsigned long)(millis() / 1000),
-           WiFi.localIP().toString().c_str());
+           WiFi.localIP().toString().c_str(), cancionSonando, cancionResta);
   if (!http.begin(cliente, url)) return false;
   uint32_t t0 = millis();
   int codigo = http.GET();
@@ -472,6 +612,8 @@ bool consultarRemoto(HTTPClient &http, NetworkClientSecure &cliente) {
         Preferences pr; pr.begin("ajustes", false); pr.putInt("orden", id); pr.end();  // antes de ejecutar: no se repite tras reiniciar
         if (tipo == "reiniciar") pedirReinicio = true;
         else if (tipo == "actualizar") pedirRevision = true;
+        else if (tipo == "parar") pedirParar = true;
+        else if (tipo.startsWith("tocar")) { int c = tipo.substring(5).toInt(); if (c >= 0 && c < N_CANCIONES) pedirCancion = c; }
         Serial.printf("[REM] Orden %ld: %s\n", (long)id, tipo.c_str());
       }
     }
@@ -568,7 +710,9 @@ void atenderWifi() {
 
   if (conectado) {
     uint32_t t = millis();
-    if (!primeraRevisionHecha && t - conectadoDesde >= PRIMERA_REVISION_MS) {
+    if (cancion >= 0) {
+      // no interrumpir una canción con la revisión de actualizaciones
+    } else if (!primeraRevisionHecha && t - conectadoDesde >= PRIMERA_REVISION_MS) {
       primeraRevisionHecha = true;
       ultimaRevision = t;
       revisarActualizacion();
@@ -585,6 +729,10 @@ void setup() {
   Serial.begin(115200);
   cargarAjustes();
   for (uint8_t i = 0; i < N_CANALES; i++) ledcAttach(PINES[i], PWM_FREQ_HZ, PWM_BITS);
+  // La bocina usa otra resolución (10 bits) para tener su propio temporizador:
+  // cambiar su frecuencia nunca toca el PWM de las series.
+  ledcAttach(PIN_BOCINA, 2000, 10);
+  ledcWrite(PIN_BOCINA, 0);
   ultimoMs = millis();
   iniciarEfecto(ultimoMs);
   Serial.printf("Series navidad v%d: efecto %d en %d canales\n", FW_VERSION, efecto, N_CANALES);
@@ -594,11 +742,11 @@ void setup() {
 }
 
 void loop() {
-  avanzarEfectos();
+  if (!avanzarMusica()) avanzarEfectos();
   atenderWifi();
   if (fijoDuty >= 0.0f && (int32_t)(millis() - fijoHasta) >= 0) { fijoDuty = -1.0f; fijoRemoto = false; }
   if (servidorListo) servidor.handleClient();
   if (pedirReinicio) { apagarTodo(); delay(300); ESP.restart(); }
-  if (pedirRevision && WiFi.status() == WL_CONNECTED) { pedirRevision = false; ultimaRevision = millis(); revisarActualizacion(); }
+  if (pedirRevision && cancion < 0 && WiFi.status() == WL_CONNECTED) { pedirRevision = false; ultimaRevision = millis(); revisarActualizacion(); }
   delay(10);
 }
