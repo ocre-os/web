@@ -18,6 +18,17 @@ producción. **OCRE es un integrador industrial**, no una tienda de equipo ni so
 - Acción principal: WhatsApp 998 212 3429. Segundo teléfono: 998 989 9717.
 - Sin clientes ni marcas en los textos por ahora. Las fotos propias son referencia, no se publican tal cual.
 
+## Servicios (lista completa de OCRE, 31 dic 2026)
+
+Agrupación propuesta en cuatro bloques, cada uno con su página:
+
+1. **Asesoría y adquisición de tecnología:** consultoría, asesoría y acompañamiento para comprar
+   tecnología especializada.
+2. **Diseño a medida:** líneas de producción, equipamiento propio y modificación de equipos de línea
+   para adaptarlos a necesidades específicas.
+3. **Integración y automatización:** implementación, automatización de procesos, redes y datos.
+4. **Operación continua:** soporte técnico, mantenimiento y capacitación operativa.
+
 ## Industrias
 
 Definido por OCRE (31 dic 2026): **gráfica** y **metalmecánica**. Fuera: alimentos y hotelería.
