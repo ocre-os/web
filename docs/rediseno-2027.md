@@ -55,6 +55,13 @@ simples o comunes y no parecen industriales. Rumbo de la segunda: **emblema o in
 por ser «un isotipo sobrio, simple pero no necesariamente barato»; más o menos la placa, el escudo, la
 cola de milano y el plano; no el sello redondo. Siempre debe llevar «Tecnologías». Segunda ronda dibujada:
 cubo a la medida, dos ganchos, cola de milano, llave y tuerca, y el paso.
+**Favorito de OCRE en la segunda ronda: el cubo a la medida**; también le gustaron los dos ganchos. No la
+cola de milano ni el paso. Pide letra especial para OCRE y una más común para «Tecnologías», y un toque
+distintivo que no se olvide. Le gusta la profundidad que dan el color y el espaciado.
+Significado: OCRE es una **metodología que vive en el núcleo de la solución**, para hacer cosas que
+perduren y que los operadores entiendan y usen con facilidad.
+Tercera ronda: tres símbolos (núcleo abrazado, en capas, que entra) por tres alfabetos propios (corte a
+30°, ensamblada, redondeada), con «Tecnologías» en Barlow.
 Lienzo privado: https://claude.ai/artifact/8eA5kxudW4cYypSLYVi4jE
 Referencias: Chase (piezas alrededor de un centro) y thyssenkrupp (dos símbolos unidos en uno). Se usan
 para aprender; el símbolo de OCRE no debe parecerse a ellos.
