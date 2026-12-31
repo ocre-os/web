@@ -18,6 +18,25 @@ producción. **OCRE es un integrador industrial**, no una tienda de equipo ni so
 - Acción principal: WhatsApp 998 212 3429. Segundo teléfono: 998 989 9717.
 - Sin clientes ni marcas en los textos por ahora. Las fotos propias son referencia, no se publican tal cual.
 
+## Marca
+
+**Lo que debe transmitir, según OCRE (31 dic 2026):** ingenio, precisión, robustez y confianza.
+Enfoque en el flujo de la producción: hacer lo necesario, al nivel necesario. Analizar cuellos de
+botella, eficientar lo que el cliente realmente requiere según sus procesos, minimizar paros por falla
+y controlar de forma organizada los paros por mantenimiento.
+
+**Idea central propuesta (por aprobar): el flujo.** Los tres proyectos lo comparten: fluyen los datos
+(imprenta), la pieza (cobertizos) y el aire (láser).
+
+- Titular recomendado: «Lo necesario para que tu producción fluya.»
+- Alternativas: «Tu producción, sin cuellos de botella.» / «Paros que se planean, no que sorprenden.»
+- Origen del color: el ocre es óxido de hierro usado como pigmento; une la industria gráfica (color)
+  y la metalmecánica (hierro). Falta que OCRE cuente el origen real del nombre.
+
+**Direcciones de logotipo por dibujar:** paso libre (la O como paso que se abre tras un
+estrechamiento), trazo continuo (OCRE en una sola línea) y pieza a medida (letra ajustada con
+tolerancia de ingeniería). Deben funcionar en SVG animado, a un color y en bordado.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
@@ -77,6 +96,7 @@ El hilo de la portada es un proceso que OCRE sí implementó. Un perfil de acero
 2. Se suelda (arco).
 3. Se limpia con láser: el visitante retira el óxido con el cursor o el dedo.
 4. Se sumerge en zinc fundido y sale galvanizado.
+   En el trayecto la línea se atora en un cuello de botella; OCRE lo libera y el flujo se recupera.
 5. La cámara se aleja: la pieza es parte de una estructura, y la planta entera aparece como una red de
    máquinas conectadas. Ahí entra el proyecto de la imprenta.
 6. Cierre con el ciclo de servicios y WhatsApp.
