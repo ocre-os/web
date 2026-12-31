@@ -36,10 +36,8 @@ y controlar de forma organizada los paros por mantenimiento.
 **Lema elegido por OCRE:** «Tú lo imaginas, nosotros lo ocreamos.» La frase «Si no existe, lo ocreamos»
 queda como apoyo para la página de Diseño a medida (por aprobar).
 
-**Historia de marca propuesta (por aprobar):** habla de lo que el nombre significa, no de cómo se
-eligió. «OCRE» y «CREO» tienen las mismas letras: basta mover la O del principio al final. «Creo» es
-crear (ingenio) y creer (confianza). El ocre, además, es de los primeros materiales que la humanidad
-aprendió a transformar: hierro y color.
+**Descartado por OCRE (31 dic 2026):** jugar con OCRE y CREO. «Creo» suena más a confianza, fe o
+religión que a ingeniería. Se conserva el verbo «ocrear», que viene de crear.
 
 - Verbo de marca: **ocrear**. «Diseñar, adaptar o construir lo que tu producción necesita y no viene en
   ningún catálogo.»
@@ -47,10 +45,9 @@ aprendió a transformar: hierro y color.
   tu producción fluya.»
 - Pendiente antes de imprimir o invertir: revisar en el IMPI la disponibilidad de OCRE y del lema.
 
-**Logotipo:** tres propuestas animadas entregadas el 31 dic 2026 para que OCRE elija: A (de OCRE a
-CREO, recomendada), B (del boceto a la máquina) y C (pieza a la medida). Los archivos no se suben a este
-repo público hasta que OCRE elija y revise la marca en el IMPI. Color de trabajo: ocre #C98412 y
-grafito #23282C. Lienzo privado: https://claude.ai/artifact/8eA5kxudW4cYypSLYVi4jE
+**Logotipo:** la primera ronda (tres propuestas solo de letras) fue rechazada por OCRE el 31 dic 2026.
+Falta definir el rumbo de la segunda. Los archivos no se suben a este repo público hasta que OCRE elija y
+revise la marca en el IMPI.
 
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
