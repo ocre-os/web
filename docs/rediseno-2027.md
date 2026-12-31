@@ -8,28 +8,43 @@ OCRE decidió **empezar de cero**: no se reutilizan diseño, textos, estructura 
 sitio publicado. Solo se conserva la vía de despliegue (`DESPLIEGUE.md`). El sitio actual sigue en
 línea hasta que OCRE apruebe el nuevo en pruebas.ocre.mx.
 
-## Quién es OCRE
+## Quién es OCRE (definido por OCRE el 31 dic 2026)
+
+Integración, consultoría, asesoría, implementación, soporte técnico, mantenimiento y capacitación
+operativa de equipos industriales, además de automatización de procesos y diseño de líneas de
+producción. **OCRE es un integrador industrial**, no una tienda de equipo ni solo industria gráfica.
 
 - Desde 2009, en Cancún, con cobertura nacional.
-- Vende, instala y da servicio técnico a equipo para la industria gráfica: láser, CNC, plotters y
-  robótica. En servicio también atiende impresión digital y acabados. **Por confirmar:** qué líneas
-  se anuncian y cuál es el mensaje principal.
 - Acción principal: WhatsApp 998 212 3429. Segundo teléfono: 998 989 9717.
 - Sin clientes ni marcas en los textos por ahora. Las fotos propias son referencia, no se publican tal cual.
 
-## Referencias del sector (revisadas el 31 dic 2026)
+## Concepto propuesto (por aprobar)
 
-| Empresa | Qué tomar | Qué superar |
-|---|---|---|
-| Trotec (Austria) | Entrada por materiales y aplicaciones; ayuda y capacitación a la vista | Carrusel genérico |
-| Kongsberg PCS | Asistente para elegir equipo; retos del cliente; soporte con sección propia | Logos repetidos |
-| Zünd (Suiza) | Máquinas como objetos de estudio; casos con fecha y sector | Texto poco legible en el hero; servicio escondido |
-| Bystronic (Suiza) | Tarjetas claras por familia | Servicio solo en el menú y el pie |
-| TRUMPF (Alemania) | Entradas separadas por industria y aplicación | Avisos y carruseles antes del contenido |
-| Hanwha Ocean (Corea) | Producto industrial en 3D contado con el desplazamiento | Es una marca de escala muy distinta |
+Una planta vacía que se convierte en línea de producción conforme se baja por la página:
+diagnóstico, plano, integración, puesta en marcha, operadores capacitados y mantenimiento. Los
+servicios se cuentan como un ciclo continuo, no como una lista de tarjetas.
 
-Oportunidad: los fabricantes hablan de su propia máquina y dejan el servicio en segundo plano. OCRE
-puede hablar del **taller completo del cliente** y de mantenerlo produciendo.
+## Referencias (revisadas el 31 dic 2026)
+
+| Empresa | Tipo | Qué tomar | Qué superar |
+|---|---|---|---|
+| JR Automation (EE. UU.) | Integrador | Entrada por industria, solución y servicio | Portada sin casos ni capacitación; poco mantenimiento |
+| Comau (Italia) | Integrador | Líneas completas llave en mano, casos | Escala automotriz muy distinta |
+| ATS (Canadá) | Integrador | Contenido propio sobre mantenimiento preventivo | Sectores muy distintos |
+| Körber (Alemania) | Integrador | Consultoría, implementación y academia como servicios | Catálogo muy extenso |
+| Kongsberg PCS | Fabricante | Asistente de selección; soporte con sección propia | Logos repetidos |
+| Trotec (Austria) | Fabricante | Entrada por materiales y aplicaciones | Carrusel genérico |
+| Zünd (Suiza) | Fabricante | Máquinas como objetos de estudio | Texto poco legible; servicio escondido |
+| Hanwha Ocean (Corea) | Industria | Producto en 3D contado con el desplazamiento | Es una marca de escala muy distinta |
+
+JR Automation se revisó por el contenido de su portada; Comau, ATS y Körber, solo por resultados de
+búsqueda. Falta verlos en pantalla antes de diseñar.
+
+## Supuestos (OCRE no respondió; se pueden cambiar)
+
+- Logotipo: nuevo, con 3 propuestas.
+- Estilo: portada de muestra en tres direcciones (cine industrial, estudio de precisión, tinta y color).
+- Videos: animación 3D propia, sin costo.
 
 ## Tecnología
 
@@ -46,7 +61,7 @@ Skills oficiales de GSAP en `.claude/skills/` (greensock/gsap-skills, MIT).
 
 ## SEO y AEO
 
-- Una página por línea de equipo, por servicio y por necesidad del cliente; texto siempre en el HTML.
+- Una página por servicio, por industria y por problema del cliente; texto siempre en el HTML.
 - Respuesta directa al inicio y preguntas reales de clientes con respuestas propias.
 - JSON-LD que coincida con lo visible: LocalBusiness, Service, BreadcrumbList y VideoObject.
 - Search Console y Perfil de Empresa de Google con los mismos datos que el sitio.
@@ -64,7 +79,7 @@ Skills oficiales de GSAP en `.claude/skills/` (greensock/gsap-skills, MIT).
 
 1. Respuestas de OCRE y dirección visual aprobada.
 2. Logotipo y su SVG animado.
-3. Portada y una línea de equipo, en escritorio y celular.
+3. Portada y una página de servicio, en escritorio y celular.
 4. Resto de páginas y videos.
 5. SEO, accesibilidad y rendimiento.
 6. pruebas.ocre.mx, revisión de OCRE y publicación.
