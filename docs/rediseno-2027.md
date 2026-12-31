@@ -65,7 +65,8 @@ haya confirmado. No se recomienda abrir con automotriz ni semiconductores.
 
 ## Proyectos para contar (sin nombre de cliente)
 
-Datos dados por OCRE el 31 dic 2026. **Faltan los resultados**; no se publican hasta tenerlos.
+Datos dados por OCRE el 31 dic 2026. Faltan los resultados de los proyectos 1 y 2; no se publican
+hasta tenerlos.
 
 **1. Imprenta conectada (gráfica).** Integración en una imprenta grande con máquinas de tecnologías
 distintas: red local cableada y robusta, interconexión de equipos, datos centralizados y procesos de
@@ -84,7 +85,10 @@ galvanizado por inmersión en caliente.
   extracción fabricada a medida para controlar la succión; combinador de haz (*beam combiner*) para
   alinear el rayo durante la operación; sensores de humo que impiden trabajar si el interior no
   está limpio.
-- *Resultado:* pendiente.
+- *Resultado (dato de OCRE):* la limpieza de la óptica pasó de diaria a cada 6 meses, y el cambio de
+  tubo, de cada 6 meses a cada 3 años (6 veces más vida; en 3 años, un tubo en lugar de seis).
+- *Supuesto por confirmar:* es un láser CO2, por el tubo y los espejos.
+- *Fotos:* OCRE las está buscando; serán referencia, no se publican.
 - *Cómo mostrarlo:* corte transversal de la máquina con el humo en partículas. Antes, el humo se queda
   y ensucia la óptica; con un control, el visitante aplica cada mejora y ve cómo se limpia el flujo.
 
