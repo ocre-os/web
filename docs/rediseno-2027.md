@@ -51,7 +51,14 @@ religión que a ingeniería. Se conserva el verbo «ocrear», que viene de crear
 **Logotipo:** la primera ronda (tres propuestas solo de letras) fue rechazada por OCRE el 31 dic 2026.
 Motivo: se ven
 simples o comunes y no parecen industriales. Rumbo de la segunda: **emblema o insignia** que cuente
-**piezas que encajan**. Antes de dibujarla se hace un diagnóstico visual de gustos con ocho estudios. Los archivos no se suben a este repo público hasta que OCRE elija y
+**piezas que encajan**. Diagnóstico con seis estudios (31 dic 2026): **me late** el ensamble hexagonal,
+por ser «un isotipo sobrio, simple pero no necesariamente barato»; más o menos la placa, el escudo, la
+cola de milano y el plano; no el sello redondo. Siempre debe llevar «Tecnologías». Segunda ronda dibujada:
+cubo a la medida, dos ganchos, cola de milano, llave y tuerca, y el paso.
+Lienzo privado: https://claude.ai/artifact/8eA5kxudW4cYypSLYVi4jE
+Referencias: Chase (piezas alrededor de un centro) y thyssenkrupp (dos símbolos unidos en uno). Se usan
+para aprender; el símbolo de OCRE no debe parecerse a ellos.
+Los archivos no se suben a este repo público hasta que OCRE elija y
 revise la marca en el IMPI.
 
 ## Servicios (lista completa de OCRE, 31 dic 2026)
