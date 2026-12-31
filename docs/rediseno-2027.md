@@ -18,6 +18,21 @@ producción. **OCRE es un integrador industrial**, no una tienda de equipo ni so
 - Acción principal: WhatsApp 998 212 3429. Segundo teléfono: 998 989 9717.
 - Sin clientes ni marcas en los textos por ahora. Las fotos propias son referencia, no se publican tal cual.
 
+## Industrias
+
+Definido por OCRE (31 dic 2026): **gráfica** y **metalmecánica**. Fuera: alimentos y hotelería.
+Le interesan otras donde haya sistemas hidráulicos o neumáticos.
+
+Recomendación de Claude (por aprobar):
+
+1. Página de servicio **Sistemas hidráulicos y neumáticos**, que sirve para cualquier industria.
+2. **Madera y mueble**: CNC, vacío y neumática; hay plantas automatizadas en Yucatán.
+3. **Concreto y block**: prensas hidráulicas; hay plantas grandes en Cancún y la Riviera Maya.
+4. **Plástico y empaque**: inyección, soplado y prensado; cercana a la industria gráfica.
+
+Las industrias 2 a 4 se presentan como aplicaciones posibles, sin afirmar experiencia que OCRE no
+haya confirmado. No se recomienda abrir con automotriz ni semiconductores.
+
 ## Concepto propuesto (por aprobar)
 
 Una planta vacía que se convierte en línea de producción conforme se baja por la página:
