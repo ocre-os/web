@@ -57,6 +57,18 @@ encuadernado y similares. El número de máquinas no se publica.
 tecnológica de una planta que fabrica cobertizos con montén: corte, soldadura, limpieza láser y
 galvanizado por inmersión en caliente.
 
+**3. Láser que se ensuciaba solo (modificación de equipo).**
+
+- *Problema:* incidencias continuas por espejos y lente sucios. La extracción era ineficiente y los
+  componentes internos se llenaban de hollín y polvo.
+- *Qué se hizo:* burlete en todos los accesos de polvo; diseño del flujo de aire interno; campana de
+  extracción fabricada a medida para controlar la succión; combinador de haz (*beam combiner*) para
+  alinear el rayo durante la operación; sensores de humo que impiden trabajar si el interior no
+  está limpio.
+- *Resultado:* pendiente.
+- *Cómo mostrarlo:* corte transversal de la máquina con el humo en partículas. Antes, el humo se queda
+  y ensucia la óptica; con un control, el visitante aplica cada mejora y ve cómo se limpia el flujo.
+
 ## Concepto propuesto (por aprobar): «Sigue la pieza»
 
 El hilo de la portada es un proceso que OCRE sí implementó. Un perfil de acero recorre la página:
