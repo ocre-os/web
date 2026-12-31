@@ -88,7 +88,15 @@ galvanizado por inmersión en caliente.
 - *Resultado (dato de OCRE):* la limpieza de la óptica pasó de diaria a cada 6 meses, y el cambio de
   tubo, de cada 6 meses a cada 3 años (6 veces más vida; en 3 años, un tubo en lugar de seis).
 - *Supuesto por confirmar:* es un láser CO2, por el tubo y los espejos.
-- *Fotos:* OCRE las está buscando; serán referencia, no se publican.
+- *Lo que muestran las fotos* (referencia; no se publican ni se suben a este repo público): láser de cama
+  de 1300 × 900 mm aprox. con mesa que sube y baja por cuatro husillos y banda. Bajo la mesa, un panel
+  cerrado dividido en cinco secciones, con un orificio en cada una: los de los extremos son los más
+  grandes y el del centro, el más chico. Debajo, una campana ancha que se estrecha hacia una boca
+  redonda, con junta de espuma contra el panel y ducto flexible hasta la salida.
+- *Por confirmar:* que los orificios se graduaron para repartir la succión por igual (más chico donde
+  el ducto jala más); qué es la caja negra conectada al ducto.
+- *Animación:* vista explotada en capas (mesa, panel de cinco orificios, junta, campana, ducto) que se
+  arma con el desplazamiento; al final, el aire baja parejo por toda la mesa.
 - *Cómo mostrarlo:* corte transversal de la máquina con el humo en partículas. Antes, el humo se queda
   y ensucia la óptica; con un control, el visitante aplica cada mejora y ve cómo se limpia el flujo.
 
