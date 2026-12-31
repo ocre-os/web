@@ -33,11 +33,33 @@ Recomendación de Claude (por aprobar):
 Las industrias 2 a 4 se presentan como aplicaciones posibles, sin afirmar experiencia que OCRE no
 haya confirmado. No se recomienda abrir con automotriz ni semiconductores.
 
-## Concepto propuesto (por aprobar)
+## Proyectos para contar (sin nombre de cliente)
 
-Una planta vacía que se convierte en línea de producción conforme se baja por la página:
-diagnóstico, plano, integración, puesta en marcha, operadores capacitados y mantenimiento. Los
-servicios se cuentan como un ciclo continuo, no como una lista de tarjetas.
+Datos dados por OCRE el 31 dic 2026. **Faltan los resultados**; no se publican hasta tenerlos.
+
+**1. Imprenta conectada (gráfica).** Integración en una imprenta grande con máquinas de tecnologías
+distintas: red local cableada y robusta, interconexión de equipos, datos centralizados y procesos de
+producción optimizados. Por aclarar: qué abarca «tecnologías satelitales» y si se publica el número
+de máquinas.
+
+**2. Planta de cobertizos (metalmecánica).** Automatización, estructura operativa e implementación
+tecnológica de una planta que fabrica cobertizos con montén: corte, soldadura, limpieza láser y
+galvanizado por inmersión en caliente.
+
+## Concepto propuesto (por aprobar): «Sigue la pieza»
+
+El hilo de la portada es un proceso que OCRE sí implementó. Un perfil de acero recorre la página:
+
+1. Entra en bruto y se corta (chispas).
+2. Se suelda (arco).
+3. Se limpia con láser: el visitante retira el óxido con el cursor o el dedo.
+4. Se sumerge en zinc fundido y sale galvanizado.
+5. La cámara se aleja: la pieza es parte de una estructura, y la planta entera aparece como una red de
+   máquinas conectadas. Ahí entra el proyecto de la imprenta.
+6. Cierre con el ciclo de servicios y WhatsApp.
+
+Con esta historia, la dirección recomendada es **cine industrial**. Los clips cortos serían uno por
+proceso: corte, soldadura, limpieza láser e inmersión.
 
 ## Referencias (revisadas el 31 dic 2026)
 
@@ -58,7 +80,7 @@ búsqueda. Falta verlos en pantalla antes de diseñar.
 ## Supuestos (OCRE no respondió; se pueden cambiar)
 
 - Logotipo: nuevo, con 3 propuestas.
-- Estilo: portada de muestra en tres direcciones (cine industrial, estudio de precisión, tinta y color).
+- Estilo: cine industrial, por la historia de la pieza (antes se proponían tres muestras).
 - Videos: animación 3D propia, sin costo.
 
 ## Tecnología
