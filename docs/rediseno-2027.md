@@ -30,10 +30,23 @@ y controlar de forma organizada los paros por mantenimiento.
 
 - Titular recomendado: «Lo necesario para que tu producción fluya.»
 - Alternativas: «Tu producción, sin cuellos de botella.» / «Paros que se planean, no que sorprenden.»
-- Origen del color: el ocre es óxido de hierro usado como pigmento; une la industria gráfica (color)
-  y la metalmecánica (hierro). Falta que OCRE cuente el origen real del nombre.
+- Color: el ocre es un pigmento de óxido de hierro; une la industria gráfica (color) y la
+  metalmecánica (hierro).
 
-**Direcciones de logotipo por dibujar:** paso libre (la O como paso que se abre tras un
+**Lema de OCRE:** «Si no existe, lo ocreamos.»
+
+**Historia de marca propuesta (por aprobar):** habla de lo que el nombre significa, no de cómo se
+eligió. «OCRE» y «CREO» tienen las mismas letras: basta mover la O del principio al final. «Creo» es
+crear (ingenio) y creer (confianza). El ocre, además, es de los primeros materiales que la humanidad
+aprendió a transformar: hierro y color.
+
+- Verbo de marca: **ocrear**. «Diseñar, adaptar o construir lo que tu producción necesita y no viene en
+  ningún catálogo.»
+- Jerarquía: lema de marca «Si no existe, lo ocreamos.»; titular de la portada «Lo necesario para que
+  tu producción fluya.»
+- Pendiente antes de imprimir o invertir: revisar en el IMPI la disponibilidad de OCRE y del lema.
+
+**Direcciones de logotipo por dibujar:** OCRE/CREO (la O viaja del principio al final de la palabra; recomendada), paso libre (la O como paso que se abre tras un
 estrechamiento), trazo continuo (OCRE en una sola línea) y pieza a medida (letra ajustada con
 tolerancia de ingeniería). Deben funcionar en SVG animado, a un color y en bordado.
 
