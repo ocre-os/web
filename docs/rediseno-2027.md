@@ -87,6 +87,17 @@ que sube a la derecha. Quinta ronda, «tu curva» (pendiente de su elección): e
 ganchos o espiga). Animación de unos 10 s con cinco momentos: idea y plano, se enciende el núcleo, cada pieza a
 la medida, todo encaja, lema.
 
+**Elegido por OCRE en la quinta ronda: núcleo «Bloque con tu curva» y letras «Corte de tu curva».** Pidió
+explorar que las piezas del isotipo formen la tipografía de OCRE y que la animación aluda a corte láser,
+impresión 3D, soldadura, ensamble, etc.
+
+Sexta ronda, «las mismas piezas» (pendiente de su elección): letras «Piezas del símbolo» (la O es el símbolo sin
+núcleo, la C usa sus piezas, la curva forma la pata de la R y el núcleo ocre es el centro de la E), «Cuatro
+hexágonos» o «Corte de tu curva»; en tonos o a una tinta; más una versión compacta donde la O lleva el núcleo.
+Animación de 16 s por procesos: plano, corte láser de las tres piezas, impresión 3D del núcleo por capas,
+ensamble, soldadura de las tres juntas, las piezas escriben OCRE, grabado de TECNOLOGÍAS y lema. Se dibuja en
+función del tiempo, así que en el sitio puede avanzar con el desplazamiento.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
