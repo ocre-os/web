@@ -25,6 +25,9 @@ Enfoque en el flujo de la producción: hacer lo necesario, al nivel necesario. A
 botella, eficientar lo que el cliente realmente requiere según sus procesos, minimizar paros por falla
 y controlar de forma organizada los paros por mantenimiento.
 
+**Actitud, según OCRE:** trabaja para el cliente y no impone sus sistemas; se adapta a los requerimientos
+que el cliente especifique. Debe notarse en los textos: primero la necesidad del cliente, después la solución.
+
 **Idea central propuesta (por aprobar): el flujo.** Los tres proyectos lo comparten: fluyen los datos
 (imprenta), la pieza (cobertizos) y el aire (láser).
 
@@ -46,7 +49,9 @@ religión que a ingeniería. Se conserva el verbo «ocrear», que viene de crear
 - Pendiente antes de imprimir o invertir: revisar en el IMPI la disponibilidad de OCRE y del lema.
 
 **Logotipo:** la primera ronda (tres propuestas solo de letras) fue rechazada por OCRE el 31 dic 2026.
-Falta definir el rumbo de la segunda. Los archivos no se suben a este repo público hasta que OCRE elija y
+Motivo: se ven
+simples o comunes y no parecen industriales. Rumbo de la segunda: **emblema o insignia** que cuente
+**piezas que encajan**. Antes de dibujarla se hace un diagnóstico visual de gustos con ocho estudios. Los archivos no se suben a este repo público hasta que OCRE elija y
 revise la marca en el IMPI.
 
 ## Servicios (lista completa de OCRE, 31 dic 2026)
