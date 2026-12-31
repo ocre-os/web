@@ -77,6 +77,16 @@ con las mismas esquinas a 30° y trazo más ligero, alineada al ancho de CRE. Ha
 lado (para quien aún no conoce la marca) y vertical (redes, sellos). Referencias: FedEx (letras propias para
 que el detalle oculto funcione) y Mobil (una O distinta sostiene toda la marca).
 
+**Elegido por OCRE en la cuarta ronda: composición vertical; «Tecnologías» se queda como está y el isotipo le
+encanta.** Pidió hacerlo suyo con un detalle que rompa lo cuadrado, como la pequeña llama del centro del
+logotipo de sus cotizaciones; explorar otros ensambles de letras; y una animación más larga y con significado.
+
+La «llama» del logotipo de cotizaciones es una columna que nace de la base del hexágono y termina en una curva
+que sube a la derecha. Quinta ronda, «tu curva» (pendiente de su elección): esa curva da forma al núcleo
+(bloque con la curva, columna original o cubo encendido) y a los cortes de las letras (corte de la curva,
+ganchos o espiga). Animación de unos 10 s con cinco momentos: idea y plano, se enciende el núcleo, cada pieza a
+la medida, todo encaja, lema.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
