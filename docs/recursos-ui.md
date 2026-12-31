@@ -23,9 +23,10 @@ Marketplace de componentes React/Tailwind y agente "Magic".
 - **Plan gratuito:** un número limitado de **copias de componentes por día** (la web muestra cuántas
   quedan, p. ej. "2 free copies left today"). La generación con IA (Magic) **usa créditos de planes de
   pago**; en el plan gratuito no hay créditos de IA. Consulta el límite vigente en 21st.dev/pricing.
-- **MCP:** `21st-magic` en `.mcp.json` (`@21st-dev/magic@0.2.3`). Necesita la variable de entorno
-  `TWENTY_FIRST_API_KEY` (créala en la consola de 21st.dev y guárdala en tu entorno, **nunca en el
-  repo**). Sin la variable el servidor no arranca y no pasa nada más.
+- **MCP:** `21st` en `.mcp.json` (servidor HTTP oficial `https://21st.dev/api/mcp`; reemplaza al paquete
+  `@21st-dev/magic`). Necesita la variable de entorno `TWENTY_FIRST_API_KEY` (créala en
+  21st.dev/mcp y guárdala en tu entorno, **nunca en el repo**). Buscar es gratis; el plan gratuito
+  permite 2 copias de componentes al día.
 
 ### Cómo gastar la cuota diaria
 

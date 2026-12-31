@@ -4,11 +4,11 @@
       "command": "npx",
       "args": ["-y", "vp0-mcp@0.3.0"]
     },
-    "21st-magic": {
-      "command": "npx",
-      "args": ["-y", "@21st-dev/magic@0.2.3"],
-      "env": {
-        "TWENTY_FIRST_API_KEY": "${TWENTY_FIRST_API_KEY}"
+    "21st": {
+      "type": "http",
+      "url": "https://21st.dev/api/mcp",
+      "headers": {
+        "x-api-key": "${TWENTY_FIRST_API_KEY}"
       }
     }
   }
