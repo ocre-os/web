@@ -33,7 +33,8 @@ y controlar de forma organizada los paros por mantenimiento.
 - Color: el ocre es un pigmento de óxido de hierro; une la industria gráfica (color) y la
   metalmecánica (hierro).
 
-**Lema de OCRE:** «Si no existe, lo ocreamos.»
+**Lema elegido por OCRE:** «Tú lo imaginas, nosotros lo ocreamos.» La frase «Si no existe, lo ocreamos»
+queda como apoyo para la página de Diseño a medida (por aprobar).
 
 **Historia de marca propuesta (por aprobar):** habla de lo que el nombre significa, no de cómo se
 eligió. «OCRE» y «CREO» tienen las mismas letras: basta mover la O del principio al final. «Creo» es
@@ -42,7 +43,7 @@ aprendió a transformar: hierro y color.
 
 - Verbo de marca: **ocrear**. «Diseñar, adaptar o construir lo que tu producción necesita y no viene en
   ningún catálogo.»
-- Jerarquía: lema de marca «Si no existe, lo ocreamos.»; titular de la portada «Lo necesario para que
+- Jerarquía: lema de marca «Tú lo imaginas, nosotros lo ocreamos.»; titular de la portada «Lo necesario para que
   tu producción fluya.»
 - Pendiente antes de imprimir o invertir: revisar en el IMPI la disponibilidad de OCRE y del lema.
 
