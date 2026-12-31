@@ -68,6 +68,15 @@ para aprender; el símbolo de OCRE no debe parecerse a ellos.
 Los archivos no se suben a este repo público hasta que OCRE elija y
 revise la marca en el IMPI.
 
+**Elegido por OCRE en la tercera ronda: símbolo «Núcleo abrazado» con letras «Ensamblada».** Pidió que el
+isotipo se integre mejor con el nombre, una letra acorde para «Tecnologías» y mirar logotipos elogiados.
+
+Cuarta ronda, «una sola pieza» (pendiente de su elección): el símbolo hace de O, el corte entre sus piezas
+continúa en la misma línea dentro de la C, símbolo y letras tienen el mismo grosor, y TECNOLOGÍAS se dibujó
+con las mismas esquinas a 30° y trazo más ligero, alineada al ancho de CRE. Hay versión con el símbolo al
+lado (para quien aún no conoce la marca) y vertical (redes, sellos). Referencias: FedEx (letras propias para
+que el detalle oculto funcione) y Mobil (una O distinta sostiene toda la marca).
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
