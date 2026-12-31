@@ -50,8 +50,8 @@ Datos dados por OCRE el 31 dic 2026. **Faltan los resultados**; no se publican h
 
 **1. Imprenta conectada (gráfica).** Integración en una imprenta grande con máquinas de tecnologías
 distintas: red local cableada y robusta, interconexión de equipos, datos centralizados y procesos de
-producción optimizados. Por aclarar: qué abarca «tecnologías satelitales» y si se publica el número
-de máquinas.
+producción optimizados. Las «tecnologías satelitales» son los equipos periféricos: corte, acabados,
+encuadernado y similares. El número de máquinas no se publica.
 
 **2. Planta de cobertizos (metalmecánica).** Automatización, estructura operativa e implementación
 tecnológica de una planta que fabrica cobertizos con montén: corte, soldadura, limpieza láser y
@@ -88,9 +88,13 @@ proceso: corte, soldadura, limpieza láser e inmersión.
 JR Automation se revisó por el contenido de su portada; Comau, ATS y Körber, solo por resultados de
 búsqueda. Falta verlos en pantalla antes de diseñar.
 
+## Decisiones de OCRE (31 dic 2026)
+
+- Logotipo nuevo desde cero.
+- Todavía no se construye la portada: primero se termina de definir el contenido.
+
 ## Supuestos (OCRE no respondió; se pueden cambiar)
 
-- Logotipo: nuevo, con 3 propuestas.
 - Estilo: cine industrial, por la historia de la pieza (antes se proponían tres muestras).
 - Videos: animación 3D propia, sin costo.
 
