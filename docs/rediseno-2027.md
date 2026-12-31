@@ -47,9 +47,10 @@ aprendió a transformar: hierro y color.
   tu producción fluya.»
 - Pendiente antes de imprimir o invertir: revisar en el IMPI la disponibilidad de OCRE y del lema.
 
-**Direcciones de logotipo por dibujar:** OCRE/CREO (la O viaja del principio al final de la palabra; recomendada), paso libre (la O como paso que se abre tras un
-estrechamiento), trazo continuo (OCRE en una sola línea) y pieza a medida (letra ajustada con
-tolerancia de ingeniería). Deben funcionar en SVG animado, a un color y en bordado.
+**Logotipo:** tres propuestas animadas entregadas el 31 dic 2026 para que OCRE elija: A (de OCRE a
+CREO, recomendada), B (del boceto a la máquina) y C (pieza a la medida). Los archivos no se suben a este
+repo público hasta que OCRE elija y revise la marca en el IMPI. Color de trabajo: ocre #C98412 y
+grafito #23282C. Lienzo privado: https://claude.ai/artifact/8eA5kxudW4cYypSLYVi4jE
 
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
