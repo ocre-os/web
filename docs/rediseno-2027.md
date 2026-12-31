@@ -98,6 +98,18 @@ Animación de 16 s por procesos: plano, corte láser de las tres piezas, impresi
 ensamble, soldadura de las tres juntas, las piezas escriben OCRE, grabado de TECNOLOGÍAS y lema. Se dibuja en
 función del tiempo, así que en el sitio puede avanzar con el desplazamiento.
 
+**Sexta ronda: OCRE eligió «Corte de tu curva» a una sola tinta, pero no le gusta la tipografía de «OCRE»** y
+pidió investigar como lo haría un estudio de identidad corporativa e iterar para entender qué falla.
+
+Diagnóstico: (1) demasiadas ideas: había un truco en cada letra, cuando la práctica de Chermayeff & Geismar &
+Haviv es letra simple con un solo gesto con sentido; (2) sin correcciones ópticas: verticales y horizontales
+iguales, O y C sin sobrepaso, espacios mecánicos; (3) el octágono grueso remite a deporte universitario, milicia
+y videojuegos; (4) nombre y símbolo compiten con el mismo peso y la misma textura de cortes.
+
+Séptima ronda, prueba a ciegas de siete comparaciones que cambian una sola variable: oficio, carácter, esquinas,
+peso, ancho, detalle y mayúsculas. Controles con tipografías de licencia libre (Archivo, Barlow, Montserrat,
+Saira, Roboto Slab). No se dibuja otra letra hasta tener los resultados.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
