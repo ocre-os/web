@@ -110,6 +110,15 @@ Séptima ronda, prueba a ciegas de siete comparaciones que cambian una sola vari
 peso, ancho, detalle y mayúsculas. Controles con tipografías de licencia libre (Archivo, Barlow, Montserrat,
 Saira, Roboto Slab). No se dibuja otra letra hasta tener los resultados.
 
+**2027-01-01: cambio de rumbo pedido por OCRE.** «Olvida lo que tenga historia, vamos a hacer algo especial y
+avanzado». Respondió: se queda el símbolo de tres piezas, se va la curva de las cotizaciones, la marca es símbolo
+y nombre, y quiere 3D que reaccione. La prueba a ciegas quedó sin contestar.
+
+Propuesta «Un solo núcleo» (pendiente de su opinión): símbolo 3D interactivo, nombre en Archivo ancha sin adornos,
+versiones plana, a una tinta y simplificada para tamaños chicos, y pieza física imprimible. El detalle de la idea
+no se describe aquí porque este repositorio es público; está en el artefacto privado y se sube cuando la marca
+esté revisada en el IMPI.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
