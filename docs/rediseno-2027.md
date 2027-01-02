@@ -132,7 +132,8 @@ Novena ronda (1 ene 2027, pendiente de su visto bueno): artefacto privado «OCRE
 Pedido de OCRE: duración mayor para apreciar cada proceso, corte láser y fresado CNC realistas, acabado
 cinematográfico, versiones para fondo negro y blanco, e inclinación con el movimiento del teléfono: giro
 proporcional a la fuerza y regreso con rebote. El sensor exige navegador y permiso en iPhone; deslizar el dedo
-es la alternativa. El video con trazado de rayos se hace cuando OCRE apruebe guion y tiempos.
+es la alternativa. OCRE aprobó el conjunto y pidió un cambio de cierre: la pieza central queda como metal líquido
+en forma de cubo, con ondas que responden al teléfono y al dedo, sin alternar letras (17.2 s). El video con trazado de rayos se hace cuando OCRE apruebe guion y tiempos.
 
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
