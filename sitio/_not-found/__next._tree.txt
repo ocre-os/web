@@ -2,4 +2,4 @@
 :HL["/fonts/archivo-var.woff2","font",{"crossOrigin":"anonymous","type":"font/woff2"}]
 2:[["children",{"s":"__PAGE__","h":160}]]
 1:[["children",{"s":"/_not-found","h":96,"c":"$Q2"}]]
-0:{"b":"9ntsZvVrINZg_n0FV-w51","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
+0:{"b":"PR-4fHZCP2OLCQFmSjJP2","t":{"t":{"s":"","h":80,"c":"$Q1"}}}
