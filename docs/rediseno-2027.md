@@ -128,6 +128,12 @@ Octava ronda (pendiente de su elección): artefacto privado «OCRE, diez núcleo
 cambio entre oscuridad y luz, y seis tipografías para el nombre. El acabado cinematográfico se hace solo sobre el
 núcleo elegido.
 
+Novena ronda (1 ene 2027, pendiente de su visto bueno): artefacto privado «OCRE, incubación», animación de 18 s.
+Pedido de OCRE: duración mayor para apreciar cada proceso, corte láser y fresado CNC realistas, acabado
+cinematográfico, versiones para fondo negro y blanco, e inclinación con el movimiento del teléfono: giro
+proporcional a la fuerza y regreso con rebote. El sensor exige navegador y permiso en iPhone; deslizar el dedo
+es la alternativa. El video con trazado de rayos se hace cuando OCRE apruebe guion y tiempos.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
