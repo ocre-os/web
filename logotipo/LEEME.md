@@ -7,4 +7,6 @@
 - `https://ocre.mx/logotipo/?solo`: solo la animación, a pantalla completa o dentro de un `<iframe>`.
 - `https://ocre.mx/logotipo/?solo&fondo=blanco`: lo mismo para fondo blanco.
 
+- `https://ocre.mx/logotipo/video/`: video con trazado de rayos (1080x1920, sin sonido).
+
 Dentro de un `<iframe>`, la inclinación del teléfono necesita `allow="accelerometer; gyroscope"`.
