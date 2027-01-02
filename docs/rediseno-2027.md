@@ -135,7 +135,7 @@ proporcional a la fuerza y regreso con rebote. El sensor exige navegador y permi
 es la alternativa. OCRE aprobó el conjunto y pidió un cambio de cierre: la pieza central queda como metal líquido
 en forma de cubo, con ondas que responden al teléfono y al dedo, sin alternar letras (17.2 s). El video con trazado de rayos se hace cuando OCRE apruebe guion y tiempos.
 
-Logotipo aprobado por OCRE el 2 ene 2027. Publicado por pedido suyo en `ocre.mx/logotipo/` (animación),
+Logotipo aprobado por OCRE el 2 ene 2027. La animación usa desde ese día el acomodo horizontal, con OCRE y TECNOLOGÍAS a la derecha del símbolo; el video sigue en vertical. Publicado por pedido suyo en `ocre.mx/logotipo/` (animación),
 `ocre.mx/logotipo/?solo` (para incrustar) y `ocre.mx/logotipo/video/` (video). Versión plana para producción:
 PANTONE 1675 C, 130 C y 426 C, en 3, 2 y 1 tintas; los archivos se entregaron a OCRE y no están en este repositorio.
 
