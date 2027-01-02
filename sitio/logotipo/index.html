@@ -1,0 +1,33 @@
+<!DOCTYPE html>
+<html lang="es" data-m="n">
+<head>
+<meta charset="utf-8">
+<title>Logotipo animado | OCRE Tecnologías</title>
+<meta name="description" content="El logotipo de OCRE Tecnologías en 3D: cada letra se fabrica con impresión 3D, impresión gráfica, corte láser y router CNC. Inclina el teléfono y el metal líquido responde.">
+<link rel="canonical" href="https://ocre.mx/logotipo/">
+<link rel="icon" href="/favicon.svg">
+<meta property="og:type" content="website"><meta property="og:title" content="Logotipo animado de OCRE Tecnologías"><meta property="og:description" content="El logotipo de OCRE Tecnologías en 3D: cada letra se fabrica con impresión 3D, impresión gráfica, corte láser y router CNC. Inclina el teléfono y el metal líquido responde."><meta property="og:url" content="https://ocre.mx/logotipo/"><meta property="og:image" content="https://ocre.mx/logotipo/portada.jpg">
+<meta name="theme-color" content="#050607">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Outfit:wght@400;500;600&display=swap">
+<style>
+:root{--f:#050607;--t:#eef1f2;--c:#15191c;--s:#9aa5ab;--o:#e8a53a;color-scheme:dark}
+:root[data-m=b]{--f:#f7f8f8;--t:#15191c;--c:#e6eaeb;--s:#55616a;--o:#9c6309;color-scheme:light}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--f);color:var(--t);font:500 16px/1.4 Outfit,system-ui,sans-serif;transition:background .4s;overflow-x:clip}
+button{font:inherit;color:inherit;cursor:pointer;border:0}button:focus-visible,input:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+#e{position:relative;height:min(80svh,900px);min-height:440px;overflow:hidden}
+#e canvas{position:absolute;inset:0;width:100%;height:100%;display:block}
+#d{max-width:620px;margin:0 auto;padding:6px 16px 36px}
+#p{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:6px;margin:0 0 10px}#p button{background:none;padding:8px 2px;min-height:58px;color:var(--s);font-size:13px;line-height:1.2;border-top:3px solid var(--c);transition:color .15s,border-color .15s}#p b{display:block;font-size:19px;font-weight:600}#p .a{color:var(--t);border-color:var(--o)}
+#k{width:100%;height:44px;margin:0;accent-color:var(--o)}
+#b{display:flex;gap:8px}#b button{flex:1;min-height:50px;border-radius:6px;background:var(--c)}#in{width:100%;min-height:50px;margin-top:8px;border-radius:6px;background:var(--c)}#av{margin:12px 0 0;color:var(--s);font-weight:400;font-size:15px}#r{background:var(--t)!important;color:var(--f)}
+.solo #d{display:none}.solo #e{height:100svh;max-height:none;min-height:0}#vi{display:block;margin-top:8px;padding:14px;text-align:center;border-radius:6px;background:var(--c);color:inherit;text-decoration:none}#vi:focus-visible{outline:3px solid var(--o);outline-offset:2px}
+</style>
+</head>
+<body>
+<div id="e" role="img" aria-label="Animación: tres piezas incuban las letras de OCRE"></div>
+<div id="d"><div id="p"></div><input id="k" type="range" min="0" max="17.2" step="0.01" value="0" aria-label="Avance de la animación"><div id="b"><button type="button" id="r">Pausar</button><button type="button" id="m">Ver en blanco</button></div><button type="button" id="in" hidden>Activar inclinación del teléfono</button><p id="av" role="status">Toca el cubo o desliza el dedo: el metal se ondula.</p></div>
+<script type="module" src="animacion.d40c5e829f.js"></script>
+</body>
+</html>
