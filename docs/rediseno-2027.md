@@ -119,6 +119,15 @@ versiones plana, a una tinta y simplificada para tamaños chicos, y pieza físic
 no se describe aquí porque este repositorio es público; está en el artefacto privado y se sube cuando la marca
 esté revisada en el IMPI.
 
+**Respuesta de OCRE: «esta es la dirección», pero hay que trabajarla mejor.** El anillo de tres partes ya no debe
+leerse como letra: las cuatro letras van en la pieza central. No le gusta la tipografía ancha del nombre. Pide
+geometrías y transiciones imposibles, recursos cinematográficos y versiones para fondo negro y blanco. Le gustaba
+el cubo central; quiere diez variantes en baja calidad para decidir rápido.
+
+Octava ronda (pendiente de su elección): artefacto privado «OCRE, diez núcleos», con diez centros animados,
+cambio entre oscuridad y luz, y seis tipografías para el nombre. El acabado cinematográfico se hace solo sobre el
+núcleo elegido.
+
 ## Servicios (lista completa de OCRE, 31 dic 2026)
 
 Agrupación propuesta en cuatro bloques, cada uno con su página:
